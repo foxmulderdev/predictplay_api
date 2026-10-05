@@ -10,7 +10,10 @@ async function bootstrap() {
 
   app.setGlobalPrefix('api');
   app.enableCors({
-    origin: 'http://localhost:4200',
+    origin: [
+      'http://localhost:4200',
+      'https://throbbing-term-e6f7.eldelasquinielas.workers.dev'
+    ],
     credentials: true,
   });
 
@@ -22,6 +25,9 @@ async function bootstrap() {
       forbidNonWhitelisted: true,
     }),
   );
-  await app.listen(Number(config.get<string>('PORT') ?? 3000));
+
+   const port = Number(config.get<string>('PORT') ?? 3000);
+
+   await app.listen(port, '0.0.0.0');
 }
 bootstrap();

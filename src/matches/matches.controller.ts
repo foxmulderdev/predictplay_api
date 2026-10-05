@@ -1,0 +1,56 @@
+import { Body, Controller, Get, Param, Patch, Post, UseGuards, ValidationPipe } from '@nestjs/common';
+import { AuthGuard } from '../auth/guards/auth.guard';
+import { AdminGuard } from '../auth/guards/admin.guard';
+import { CreateMatchDto } from './dto/create-match.dto';
+import { MatchesService } from './matches.service';
+import { UpdateMatchDto } from './dto/update-match.dto';
+import { UpdateMatchStatusDto } from './dto/update-match-status.dto';
+import { UpdateMatchResultDto } from './dto/update-match-result.dto';
+
+@Controller()
+@UseGuards(AuthGuard)
+export class MatchesController {
+  constructor(private readonly matches: MatchesService) {}
+
+  @Get('rounds/:roundId/matches')
+  findAll(@Param('roundId') roundId: string) {
+    return this.matches.findAll(roundId);
+  }
+
+  @Post('rounds/:roundId/matches')
+  @UseGuards(AdminGuard)
+  create(@Param('roundId') roundId: string, @Body() dto: CreateMatchDto) {
+    return this.matches.create(roundId, dto);
+  }
+
+  @Get('matches/:id')
+  findOne(@Param('id') id: string) {
+    return this.matches.findOne(id);
+  }
+
+  @Patch('matches/:id')
+  @UseGuards(AdminGuard)
+  update(@Param('id') id: string, @Body(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true })) dto: UpdateMatchDto) {
+    return this.matches.update(id, dto);
+  }
+
+  @Patch('matches/:id/status')
+  @UseGuards(AdminGuard)
+  updateStatus(@Param('id') id: string, @Body(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true })) dto: UpdateMatchStatusDto) {
+    return this.matches.updateStatus(id, dto.status);
+  }
+
+  @Patch('matches/:id/result')
+  @UseGuards(AdminGuard)
+  updateResult(@Param('id') id: string, @Body(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true })) dto: UpdateMatchResultDto) {
+    return this.matches.updateResult(id, dto);
+  }
+
+  @Patch('matches/:id/result/reset')
+  @UseGuards(AdminGuard)
+  resetResult(@Param('id') id: string) {
+    return this.matches.resetResult(id);
+  }
+
+}
+

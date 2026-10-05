@@ -1,0 +1,36 @@
+import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+import type { HydratedDocument } from 'mongoose';
+import { UserRole } from '../user-role.enum';
+
+export type UserDocument = HydratedDocument<User>;
+
+@Schema({ timestamps: true })
+export class User {
+  @Prop({ required: true, trim: true })
+  name: string;
+
+  @Prop({ required: true, lowercase: true, trim: true, unique: true })
+  email: string;
+
+  @Prop({ type: String, enum: UserRole, required: true, default: UserRole.User })
+  role: UserRole;
+
+  @Prop({ required: true, select: false })
+  passwordHash: string;
+
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export const UserSchema = SchemaFactory.createForClass(User);
+
+export function toPublicUser(user: UserDocument) {
+  return {
+    id: user._id.toString(),
+    name: user.name,
+    email: user.email,
+    role: user.role ?? UserRole.User,
+    createdAt: user.createdAt,
+    updatedAt: user.updatedAt,
+  };
+}

@@ -8,12 +8,16 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { compare, hash } from 'bcrypt';
 import { randomBytes } from 'node:crypto';
+import { OAuth2Client } from 'google-auth-library';
+import type { TokenPayload } from 'google-auth-library';
+import { isEmail } from 'class-validator';
 import type { CookieOptions, Response } from 'express';
 import { toPublicUser } from '../users/schemas/user.schema';
 import type { UserDocument } from '../users/schemas/user.schema';
 import { UsersService } from '../users/users.service';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
+import { GoogleLoginDto } from './dto/google-login.dto';
 
 export const SESSION_COOKIE = 'tino_session';
 
@@ -21,6 +25,7 @@ export const SESSION_COOKIE = 'tino_session';
 export class AuthService {
   // Also perform bcrypt comparison when the email does not exist.
   private readonly dummyHash = hash(randomBytes(32).toString('hex'), 12);
+  private readonly googleClient = new OAuth2Client();
 
   constructor(
     private readonly users: UsersService,
@@ -56,7 +61,7 @@ export class AuthService {
       dto.password,
       user?.passwordHash ?? (await this.dummyHash),
     );
-    if (!user || !matches || Buffer.byteLength(dto.password, 'utf8') > 72) {
+    if (!user || !user.passwordHash || !matches || Buffer.byteLength(dto.password, 'utf8') > 72) {
       throw new UnauthorizedException('Credenciales incorrectas');
     }
     return this.createSession(user, response);
@@ -64,6 +69,34 @@ export class AuthService {
 
   logout(response: Response) {
     response.clearCookie(SESSION_COOKIE, this.cookieOptions);
+  }
+
+  async googleLogin(dto: GoogleLoginDto, response: Response) {
+    const audience = this.config.getOrThrow<string>('GOOGLE_CLIENT_ID').trim();
+    if (!audience) throw new Error('GOOGLE_CLIENT_ID no está configurado');
+    let payload: TokenPayload | undefined;
+    try {
+      const ticket = await this.googleClient.verifyIdToken({
+        idToken: dto.credential,
+        audience,
+      });
+      payload = ticket.getPayload();
+    } catch {
+      throw new UnauthorizedException('Credencial Google inválida');
+    }
+    if (
+      !payload ||
+      typeof payload.sub !== 'string' || !payload.sub.trim() ||
+      typeof payload.email !== 'string' || !isEmail(payload.email) ||
+      payload.email_verified !== true
+    ) {
+      throw new UnauthorizedException('La identidad Google requiere un email verificado');
+    }
+    const name = typeof payload.name === 'string' && payload.name.trim()
+      ? payload.name.trim()
+      : payload.email;
+    const user = await this.users.findOrCreateGoogleUser(name, payload.email, payload.sub);
+    return this.createSession(user, response);
   }
 
   private async createSession(user: UserDocument, response: Response) {

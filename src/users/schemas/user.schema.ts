@@ -15,8 +15,15 @@ export class User {
   @Prop({ type: String, enum: UserRole, required: true, default: UserRole.User })
   role: UserRole;
 
-  @Prop({ required: true, select: false })
-  passwordHash: string;
+  @Prop({
+    type: String,
+    required: function (this: User) { return !this.googleId; },
+    select: false,
+  })
+  passwordHash?: string;
+
+  @Prop({ type: String, unique: true, sparse: true })
+  googleId?: string;
 
   createdAt: Date;
   updatedAt: Date;

@@ -13,6 +13,7 @@ import type { Response } from 'express';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
+import { GoogleLoginDto } from './dto/google-login.dto';
 import { AuthGuard } from './guards/auth.guard';
 import type { AuthenticatedRequest } from './guards/auth.guard';
 
@@ -35,6 +36,15 @@ export class AuthController {
     @Res({ passthrough: true }) response: Response,
   ) {
     return this.auth.login(dto, response);
+  }
+
+  @Post('google')
+  @HttpCode(HttpStatus.OK)
+  googleLogin(
+    @Body() dto: GoogleLoginDto,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    return this.auth.googleLogin(dto, response);
   }
 
   @Post('logout')

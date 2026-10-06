@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { Connection, isObjectIdOrHexString, Model, Types } from 'mongoose';
 import { User } from '../users/schemas/user.schema';
@@ -75,7 +75,10 @@ export class GroupsService {
   }
 
   async findMembers(userId: string, groupId: string) {
-    await this.requireMembership(userId, groupId);
+    const membership = await this.requireMembership(userId, groupId);
+    if (membership.role !== GroupRole.Owner) {
+      throw new ForbiddenException('Solo el propietario del grupo puede consultar los miembros');
+    }
     const members = await this.members
       .find({ groupId: new Types.ObjectId(groupId) })
       .select('userId role joinedAt')

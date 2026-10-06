@@ -222,8 +222,21 @@ export class PoolsService {
     const matches = await this.matches.find({
       roundId: roundObjectId,
       seasonId: pool.seasonId,
-    }).select('_id').exec();
+    }).select('_id kickoffAt').exec();
     const matchIds = matches.map((match) => match._id);
+    const startedMatchIds = matches.filter(match => match.kickoffAt.getTime() <= Date.now()).map(match => match._id);
+    const visiblePredictions = await this.predictions.find({
+      poolId: pool._id,
+      matchId: { $in: matchIds },
+      $or: [{ userId: new Types.ObjectId(userId) }, { matchId: { $in: startedMatchIds } }],
+    }).select('userId matchId prediction').lean().exec();
+    const selections = new Map<string, Record<string, Prediction['prediction']>>();
+    for (const prediction of visiblePredictions) {
+      const participantId = prediction.userId.toString();
+      const choices = selections.get(participantId) ?? {};
+      choices[prediction.matchId.toString()] = prediction.prediction;
+      selections.set(participantId, choices);
+    }
     const members = await this.members
       .find({ poolId: pool._id })
       .select('userId')
@@ -247,6 +260,7 @@ export class PoolsService {
       if (!member.userId) return [];
       const total = byUser.get(member.userId._id.toString());
       return [{ userId: member.userId._id.toString(), name: member.userId.name,
+        predictions: selections.get(member.userId._id.toString()) ?? {},
         points: total?.points ?? 0, correctPredictions: total?.correctPredictions ?? 0,
         incorrectPredictions: total?.incorrectPredictions ?? 0, totalPredictions: total?.totalPredictions ?? 0 }];
     });

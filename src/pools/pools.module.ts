@@ -11,6 +11,11 @@ import { Prediction, PredictionSchema } from '../predictions/schemas/prediction.
 import { Round, RoundSchema } from '../rounds/schemas/round.schema';
 import { Match, MatchSchema } from '../matches/schemas/match.schema';
 import { PoolRound, PoolRoundSchema } from './schemas/pool-round.schema';
+import { Group, GroupSchema } from '../groups/schemas/group.schema';
+import { GroupMember, GroupMemberSchema } from '../groups/schemas/group-member.schema';
+import { PoolInvite, PoolInviteSchema } from './schemas/pool-invite.schema';
+import { PoolInvitesController } from './pool-invites.controller';
+import { PoolInvitesService } from './pool-invites.service';
 
 @Module({
   imports: [
@@ -24,9 +29,12 @@ import { PoolRound, PoolRoundSchema } from './schemas/pool-round.schema';
       { name: Round.name, schema: RoundSchema },
       { name: Match.name, schema: MatchSchema },
       { name: PoolRound.name, schema: PoolRoundSchema },
+      { name: Group.name, schema: GroupSchema },
+      { name: GroupMember.name, schema: GroupMemberSchema },
+      { name: PoolInvite.name, schema: PoolInviteSchema },
     ]),
   ],
-  controllers: [PoolsController],
-  providers: [PoolsService],
+  controllers: [PoolsController, PoolInvitesController],
+  providers: [PoolsService, PoolInvitesService],
 })
 export class PoolsModule {}

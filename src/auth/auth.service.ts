@@ -29,10 +29,11 @@ export class AuthService {
   ) {}
 
   private get cookieOptions(): CookieOptions {
+    const isProduction = this.config.get<string>('NODE_ENV') === 'production';
     return {
       httpOnly: true,
-      sameSite: 'lax',
-      secure: this.config.get<string>('NODE_ENV') === 'production',
+      sameSite: isProduction ? 'none' : 'lax',
+      secure: isProduction,
       path: '/',
     };
   }

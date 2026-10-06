@@ -72,6 +72,6 @@ export class AuthService {
       email: user.email,
     });
     response.cookie(SESSION_COOKIE, token, this.cookieOptions);
-    return toPublicUser(user);
+    return { user: toPublicUser(user), token };
   }
 }

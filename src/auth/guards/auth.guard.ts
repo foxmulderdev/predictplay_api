@@ -21,7 +21,10 @@ export class AuthGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
     const cookies = request.cookies as Record<string, unknown> | undefined;
-    const token = cookies?.[SESSION_COOKIE];
+    const bearerToken = /^Bearer +([A-Za-z0-9._~+/-]+=*)$/i.exec(
+      request.headers.authorization ?? '',
+    )?.[1];
+    const token = bearerToken ?? cookies?.[SESSION_COOKIE];
     if (typeof token !== 'string' || !token) {
       throw new UnauthorizedException();
     }

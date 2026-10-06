@@ -10,11 +10,11 @@ async function bootstrap() {
 
   app.setGlobalPrefix('api');
   app.enableCors({
-    origin: [
-      'http://localhost:4200',
-      'https://throbbing-term-e6f7.eldelasquinielas.workers.dev'
-    ],
+    origin: config.get<string>('NODE_ENV') === 'production'
+      ? config.getOrThrow<string>('FRONTEND_URL')
+      : 'http://localhost:4200',
     credentials: true,
+    allowedHeaders: ['Content-Type', 'Authorization'],
   });
 
   app.use(cookieParser());

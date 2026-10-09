@@ -40,6 +40,6 @@ export class GroupsController {
 
   @Get(':id/members')
   findMembers(@Req() request: AuthenticatedRequest, @Param('id') id: string) {
-    return this.groups.findMembers(request.user.id, id);
+    return this.groups.findMembers(request.user.id, id, request.user.role);
   }
 }

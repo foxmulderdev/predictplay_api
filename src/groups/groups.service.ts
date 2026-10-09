@@ -6,6 +6,8 @@ import { User } from '../users/schemas/user.schema.js';
 import { CreateGroupDto } from './dto/create-group.dto.js';
 import { Group, toPublicGroup } from './schemas/group.schema.js';
 import { GroupMember, GroupRole } from './schemas/group-member.schema.js';
+import { UserRole } from '../users/user-role.enum.js';
+import { PushService } from '../push/push.service.js';
 
 @Injectable()
 export class GroupsService {
@@ -13,6 +15,7 @@ export class GroupsService {
     @InjectConnection() private readonly connection: Connection,
     @InjectModel(Group.name) private readonly groups: Model<Group>,
     @InjectModel(GroupMember.name) private readonly members: Model<GroupMember>,
+    private readonly push: PushService,
   ) { }
 
   async create(userId: string, dto: CreateGroupDto) {
@@ -74,10 +77,11 @@ export class GroupsService {
     return { ...toPublicGroup(group), role: membership.role, memberCount };
   }
 
-  async findMembers(userId: string, groupId: string) {
-    const membership = await this.requireMembership(userId, groupId);
-    if (membership.role !== GroupRole.Owner) {
-      throw new ForbiddenException('Solo el propietario del grupo puede consultar los miembros');
+  async findMembers(userId: string, groupId: string, role: UserRole = UserRole.User) {
+    if (!isObjectIdOrHexString(groupId)) throw new NotFoundException('Grupo no encontrado');
+    if (role !== UserRole.Admin) {
+      const membership = await this.requireMembership(userId, groupId);
+      if (membership.role !== GroupRole.Owner) throw new ForbiddenException('Solo admin o propietario del grupo puede consultar los miembros');
     }
     const members = await this.members
       .find({ groupId: new Types.ObjectId(groupId) })
@@ -90,6 +94,7 @@ export class GroupsService {
       })
       .sort({ joinedAt: 1 })
       .exec();
+    const pushState = await this.push.groupMemberPushState(groupId, members.flatMap(member => member.userId ? [member.userId._id] : []));
     return members.flatMap((member) =>
       member.userId
         ? [{
@@ -98,6 +103,7 @@ export class GroupsService {
           email: member.userId.email,
           role: member.role,
           joinedAt: member.joinedAt,
+          ...(pushState.get(member.userId._id.toString()) ?? { hasActivePushSubscription: false, pushPoolId: null }),
         }]
         : [],
     );

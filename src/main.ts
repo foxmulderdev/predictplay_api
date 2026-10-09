@@ -10,12 +10,27 @@ import { AppModule } from './app.module.js';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   const config = app.get(ConfigService);
+  const corsOrigins = [...new Set(
+    config.getOrThrow<string>('CORS_ORIGINS')
+      .split(',')
+      .map((origin) => origin.trim().replace(/\/+$/, ''))
+      .filter(Boolean)
+      .map((origin) => {
+        const url = new URL(origin);
+        if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password ||
+            url.pathname !== '/' || url.search || url.hash || url.hostname.includes('*')) {
+          throw new Error('CORS_ORIGINS debe contener únicamente orígenes HTTP/HTTPS válidos');
+        }
+        return url.origin;
+      }),
+  )];
+  if (!corsOrigins.length) {
+    throw new Error('CORS_ORIGINS debe contener al menos un origen válido');
+  }
 
   app.setGlobalPrefix('api');
   app.enableCors({
-    origin: config.get<string>('NODE_ENV') === 'production'
-      ? config.getOrThrow<string>('FRONTEND_URL')
-      : 'http://localhost:4200',
+    origin: corsOrigins,
     credentials: true,
     allowedHeaders: ['Content-Type', 'Authorization'],
   });

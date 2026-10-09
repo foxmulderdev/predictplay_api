@@ -1,6 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import type { HydratedDocument } from 'mongoose';
-import { UserRole } from '../user-role.enum';
+import { UserRole } from '../user-role.enum.js';
 
 export type UserDocument = HydratedDocument<User>;
 

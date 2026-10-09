@@ -1,19 +1,19 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
-import { AppController } from './app.controller';
-import { AppService } from './app.service';
-import { AuthModule } from './auth/auth.module';
-import { GroupsModule } from './groups/groups.module';
-import { PoolsModule } from './pools/pools.module';
-import { SportsModule } from './sports/sports.module';
-import { LeaguesModule } from './leagues/leagues.module';
-import { SeasonsModule } from './seasons/seasons.module';
-import { TeamsModule } from './teams/teams.module';
-import { RoundsModule } from './rounds/rounds.module';
-import { MatchesModule } from './matches/matches.module';
-import { PredictionsModule } from './predictions/predictions.module';
-import { HomeModule } from './home/home.module';
+import { AppController } from './app.controller.js';
+import { AppService } from './app.service.js';
+import { AuthModule } from './auth/auth.module.js';
+import { GroupsModule } from './groups/groups.module.js';
+import { PoolsModule } from './pools/pools.module.js';
+import { SportsModule } from './sports/sports.module.js';
+import { LeaguesModule } from './leagues/leagues.module.js';
+import { SeasonsModule } from './seasons/seasons.module.js';
+import { TeamsModule } from './teams/teams.module.js';
+import { RoundsModule } from './rounds/rounds.module.js';
+import { MatchesModule } from './matches/matches.module.js';
+import { PredictionsModule } from './predictions/predictions.module.js';
+import { HomeModule } from './home/home.module.js';
 
 @Module({
   imports: [

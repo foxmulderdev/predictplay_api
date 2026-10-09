@@ -10,12 +10,12 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { Response } from 'express';
-import { AuthService } from './auth.service';
-import { LoginDto } from './dto/login.dto';
-import { RegisterDto } from './dto/register.dto';
-import { GoogleLoginDto } from './dto/google-login.dto';
-import { AuthGuard } from './guards/auth.guard';
-import type { AuthenticatedRequest } from './guards/auth.guard';
+import { AuthService } from './auth.service.js';
+import { LoginDto } from './dto/login.dto.js';
+import { RegisterDto } from './dto/register.dto.js';
+import { GoogleLoginDto } from './dto/google-login.dto.js';
+import { AuthGuard } from './guards/auth.guard.js';
+import type { AuthenticatedRequest } from './guards/auth.guard.js';
 
 @Controller('auth')
 export class AuthController {

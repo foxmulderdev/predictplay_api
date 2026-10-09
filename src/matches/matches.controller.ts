@@ -1,11 +1,11 @@
 import { Body, Controller, Get, Param, Patch, Post, UseGuards, ValidationPipe } from '@nestjs/common';
-import { AuthGuard } from '../auth/guards/auth.guard';
-import { AdminGuard } from '../auth/guards/admin.guard';
-import { CreateMatchDto } from './dto/create-match.dto';
-import { MatchesService } from './matches.service';
-import { UpdateMatchDto } from './dto/update-match.dto';
-import { UpdateMatchStatusDto } from './dto/update-match-status.dto';
-import { UpdateMatchResultDto } from './dto/update-match-result.dto';
+import { AuthGuard } from '../auth/guards/auth.guard.js';
+import { AdminGuard } from '../auth/guards/admin.guard.js';
+import { CreateMatchDto } from './dto/create-match.dto.js';
+import { MatchesService } from './matches.service.js';
+import { UpdateMatchDto } from './dto/update-match.dto.js';
+import { UpdateMatchStatusDto } from './dto/update-match-status.dto.js';
+import { UpdateMatchResultDto } from './dto/update-match-result.dto.js';
 
 @Controller()
 @UseGuards(AuthGuard)

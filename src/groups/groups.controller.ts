@@ -7,11 +7,11 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
-import { AuthGuard } from '../auth/guards/auth.guard';
-import type { AuthenticatedRequest } from '../auth/guards/auth.guard';
-import { CreateGroupDto } from './dto/create-group.dto';
-import { JoinGroupDto } from './dto/join-group.dto';
-import { GroupsService } from './groups.service';
+import { AuthGuard } from '../auth/guards/auth.guard.js';
+import type { AuthenticatedRequest } from '../auth/guards/auth.guard.js';
+import { CreateGroupDto } from './dto/create-group.dto.js';
+import { JoinGroupDto } from './dto/join-group.dto.js';
+import { GroupsService } from './groups.service.js';
 
 @Controller('groups')
 @UseGuards(AuthGuard)

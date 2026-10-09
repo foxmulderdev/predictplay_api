@@ -1,9 +1,9 @@
 import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards, ValidationPipe } from '@nestjs/common';
-import { AuthGuard } from '../auth/guards/auth.guard';
-import { AdminGuard } from '../auth/guards/admin.guard';
-import { CreateTeamDto } from './dto/create-team.dto';
-import { UpdateTeamDto } from './dto/update-team.dto';
-import { TeamsService } from './teams.service';
+import { AuthGuard } from '../auth/guards/auth.guard.js';
+import { AdminGuard } from '../auth/guards/admin.guard.js';
+import { CreateTeamDto } from './dto/create-team.dto.js';
+import { UpdateTeamDto } from './dto/update-team.dto.js';
+import { TeamsService } from './teams.service.js';
 
 @Controller()
 @UseGuards(AuthGuard)

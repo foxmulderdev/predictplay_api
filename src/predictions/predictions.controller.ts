@@ -8,10 +8,10 @@ import {
   UseGuards,
   ValidationPipe,
 } from '@nestjs/common';
-import { AuthGuard } from '../auth/guards/auth.guard';
-import type { AuthenticatedRequest } from '../auth/guards/auth.guard';
-import { SavePredictionDto } from './dto/save-prediction.dto';
-import { PredictionsService } from './predictions.service';
+import { AuthGuard } from '../auth/guards/auth.guard.js';
+import type { AuthenticatedRequest } from '../auth/guards/auth.guard.js';
+import { SavePredictionDto } from './dto/save-prediction.dto.js';
+import { PredictionsService } from './predictions.service.js';
 
 @Controller('pools/:poolId')
 @UseGuards(AuthGuard)

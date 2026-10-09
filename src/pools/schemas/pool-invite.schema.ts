@@ -1,7 +1,7 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Types } from 'mongoose';
-import { User } from '../../users/schemas/user.schema';
-import { Pool } from './pool.schema';
+import { User } from '../../users/schemas/user.schema.js';
+import { Pool } from './pool.schema.js';
 
 @Schema({ timestamps: true })
 export class PoolInvite {

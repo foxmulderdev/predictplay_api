@@ -1,11 +1,11 @@
 import { randomBytes } from 'node:crypto';
 import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
-import { Connection, isObjectIdOrHexString, Model, Types } from 'mongoose';
-import { User } from '../users/schemas/user.schema';
-import { CreateGroupDto } from './dto/create-group.dto';
-import { Group, toPublicGroup } from './schemas/group.schema';
-import { GroupMember, GroupRole } from './schemas/group-member.schema';
+import { type Connection, isObjectIdOrHexString, Model, Types } from 'mongoose';
+import { User } from '../users/schemas/user.schema.js';
+import { CreateGroupDto } from './dto/create-group.dto.js';
+import { Group, toPublicGroup } from './schemas/group.schema.js';
+import { GroupMember, GroupRole } from './schemas/group-member.schema.js';
 
 @Injectable()
 export class GroupsService {

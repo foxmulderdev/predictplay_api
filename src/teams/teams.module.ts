@@ -1,11 +1,11 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
-import { AuthModule } from '../auth/auth.module';
-import { LeaguesModule } from '../leagues/leagues.module';
+import { AuthModule } from '../auth/auth.module.js';
+import { LeaguesModule } from '../leagues/leagues.module.js';
 
-import { TeamsController } from './teams.controller';
-import { TeamsService } from './teams.service';
-import { Team, TeamSchema } from './schemas/team.schema';
+import { TeamsController } from './teams.controller.js';
+import { TeamsService } from './teams.service.js';
+import { Team, TeamSchema } from './schemas/team.schema.js';
 
 @Module({
   imports: [

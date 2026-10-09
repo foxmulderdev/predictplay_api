@@ -1,9 +1,9 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Types } from 'mongoose';
 import type { HydratedDocument } from 'mongoose';
-import { Group } from '../../groups/schemas/group.schema';
-import { Season } from '../../seasons/schemas/season.schema';
-import { User } from '../../users/schemas/user.schema';
+import { Group } from '../../groups/schemas/group.schema.js';
+import { Season } from '../../seasons/schemas/season.schema.js';
+import { User } from '../../users/schemas/user.schema.js';
 
 export type PoolDocument = HydratedDocument<Pool>;
 

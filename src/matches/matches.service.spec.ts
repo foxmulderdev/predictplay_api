@@ -1,10 +1,10 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { Model, Types } from 'mongoose';
-import { RoundsService } from '../rounds/rounds.service';
-import { SeasonsService } from '../seasons/seasons.service';
-import { TeamsService } from '../teams/teams.service';
-import { MatchesService } from './matches.service';
-import { Match, MatchStatus } from './schemas/match.schema';
+import { RoundsService } from '../rounds/rounds.service.js';
+import { SeasonsService } from '../seasons/seasons.service.js';
+import { TeamsService } from '../teams/teams.service.js';
+import { MatchesService } from './matches.service.js';
+import { Match, MatchStatus } from './schemas/match.schema.js';
 
 describe('MatchesService.create', () => {
   const round = { _id: new Types.ObjectId(), seasonId: new Types.ObjectId() };

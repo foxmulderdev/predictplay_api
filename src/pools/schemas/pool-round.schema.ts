@@ -1,7 +1,7 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Types } from 'mongoose';
-import { Pool } from './pool.schema';
-import { Round } from '../../rounds/schemas/round.schema';
+import { Pool } from './pool.schema.js';
+import { Round } from '../../rounds/schemas/round.schema.js';
 
 @Schema({ timestamps: true })
 export class PoolRound {

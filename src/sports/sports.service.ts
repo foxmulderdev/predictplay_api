@@ -1,10 +1,10 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-import { toObjectId, rethrowDuplicate } from '../common/catalog.utils';
+import { toObjectId, rethrowDuplicate } from '../common/catalog.utils.js';
 
-import { CreateSportDto } from './dto/create-sport.dto';
-import { Sport, toPublicSport } from './schemas/sport.schema';
+import { CreateSportDto } from './dto/create-sport.dto.js';
+import { Sport, toPublicSport } from './schemas/sport.schema.js';
 
 @Injectable()
 export class SportsService {

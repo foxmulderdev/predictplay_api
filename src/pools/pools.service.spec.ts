@@ -1,10 +1,10 @@
 import { NotFoundException } from '@nestjs/common';
 import { Types } from 'mongoose';
 import type { Connection, Model } from 'mongoose';
-import { GroupsService } from '../groups/groups.service';
-import { PoolsService } from './pools.service';
-import { Pool } from './schemas/pool.schema';
-import { PoolMember } from './schemas/pool-member.schema';
+import { GroupsService } from '../groups/groups.service.js';
+import { PoolsService } from './pools.service.js';
+import { Pool } from './schemas/pool.schema.js';
+import { PoolMember } from './schemas/pool-member.schema.js';
 
 describe('Pools group membership access', () => {
   it('blocks all operations for users outside the group', async () => {

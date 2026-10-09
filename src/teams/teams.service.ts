@@ -1,12 +1,12 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
-import { toObjectId, rethrowDuplicate } from '../common/catalog.utils';
+import { toObjectId, rethrowDuplicate } from '../common/catalog.utils.js';
 
-import { CreateTeamDto } from './dto/create-team.dto';
-import { UpdateTeamDto } from './dto/update-team.dto';
-import { Team, toPublicTeam } from './schemas/team.schema';
-import { LeaguesService } from '../leagues/leagues.service';
+import { CreateTeamDto } from './dto/create-team.dto.js';
+import { UpdateTeamDto } from './dto/update-team.dto.js';
+import { Team, toPublicTeam } from './schemas/team.schema.js';
+import { LeaguesService } from '../leagues/leagues.service.js';
 
 @Injectable()
 export class TeamsService {

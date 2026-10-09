@@ -1,5 +1,5 @@
 import { model } from 'mongoose';
-import { toPublicUser, User, UserSchema } from './user.schema';
+import { toPublicUser, User, UserSchema } from './user.schema.js';
 
 describe('toPublicUser', () => {
   it('only exposes public fields even when the document contains a password hash', () => {

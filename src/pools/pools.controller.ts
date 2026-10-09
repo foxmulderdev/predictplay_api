@@ -10,11 +10,11 @@ import {
   UseGuards,
   ValidationPipe,
 } from '@nestjs/common';
-import { AuthGuard } from '../auth/guards/auth.guard';
-import type { AuthenticatedRequest } from '../auth/guards/auth.guard';
-import { CreatePoolDto } from './dto/create-pool.dto';
-import { UpdatePoolStatusDto } from './dto/update-pool-status.dto';
-import { PoolsService } from './pools.service';
+import { AuthGuard } from '../auth/guards/auth.guard.js';
+import type { AuthenticatedRequest } from '../auth/guards/auth.guard.js';
+import { CreatePoolDto } from './dto/create-pool.dto.js';
+import { UpdatePoolStatusDto } from './dto/update-pool-status.dto.js';
+import { PoolsService } from './pools.service.js';
 
 @Controller()
 @UseGuards(AuthGuard)

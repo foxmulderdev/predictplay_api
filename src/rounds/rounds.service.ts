@@ -1,11 +1,11 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-import { toObjectId, rethrowDuplicate, validateDateRange } from '../common/catalog.utils';
-import { SeasonsService } from '../seasons/seasons.service';
-import { CreateRoundDto } from './dto/create-round.dto';
-import { Round, toPublicRound } from './schemas/round.schema';
-import { UpdateRoundDto } from './dto/update-round.dto';
+import { toObjectId, rethrowDuplicate, validateDateRange } from '../common/catalog.utils.js';
+import { SeasonsService } from '../seasons/seasons.service.js';
+import { CreateRoundDto } from './dto/create-round.dto.js';
+import { Round, toPublicRound } from './schemas/round.schema.js';
+import { UpdateRoundDto } from './dto/update-round.dto.js';
 
 @Injectable()
 export class RoundsService {

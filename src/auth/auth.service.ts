@@ -12,12 +12,12 @@ import { OAuth2Client } from 'google-auth-library';
 import type { TokenPayload } from 'google-auth-library';
 import { isEmail } from 'class-validator';
 import type { CookieOptions, Response } from 'express';
-import { toPublicUser } from '../users/schemas/user.schema';
-import type { UserDocument } from '../users/schemas/user.schema';
-import { UsersService } from '../users/users.service';
-import { LoginDto } from './dto/login.dto';
-import { RegisterDto } from './dto/register.dto';
-import { GoogleLoginDto } from './dto/google-login.dto';
+import { toPublicUser } from '../users/schemas/user.schema.js';
+import type { UserDocument } from '../users/schemas/user.schema.js';
+import { UsersService } from '../users/users.service.js';
+import { LoginDto } from './dto/login.dto.js';
+import { RegisterDto } from './dto/register.dto.js';
+import { GoogleLoginDto } from './dto/google-login.dto.js';
 
 export const SESSION_COOKIE = 'tino_session';
 

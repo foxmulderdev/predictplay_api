@@ -1,16 +1,16 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
-import { Connection, Model } from 'mongoose';
-import { PredictionsService } from '../predictions/predictions.service';
-import { toObjectId, rethrowDuplicate } from '../common/catalog.utils';
-import { RoundsService } from '../rounds/rounds.service';
-import { SeasonsService } from '../seasons/seasons.service';
-import { TeamsService } from '../teams/teams.service';
-import { CreateMatchDto } from './dto/create-match.dto';
-import { UpdateMatchDto } from './dto/update-match.dto';
-import { UpdateMatchResultDto } from './dto/update-match-result.dto';
-import { Match, MatchStatus, toPublicMatch } from './schemas/match.schema';
-import { MatchOutcome } from '../common/match-outcome';
+import { type Connection, Model } from 'mongoose';
+import { PredictionsService } from '../predictions/predictions.service.js';
+import { toObjectId, rethrowDuplicate } from '../common/catalog.utils.js';
+import { RoundsService } from '../rounds/rounds.service.js';
+import { SeasonsService } from '../seasons/seasons.service.js';
+import { TeamsService } from '../teams/teams.service.js';
+import { CreateMatchDto } from './dto/create-match.dto.js';
+import { UpdateMatchDto } from './dto/update-match.dto.js';
+import { UpdateMatchResultDto } from './dto/update-match-result.dto.js';
+import { Match, MatchStatus, toPublicMatch } from './schemas/match.schema.js';
+import { MatchOutcome } from '../common/match-outcome.js';
 
 @Injectable()
 export class MatchesService {

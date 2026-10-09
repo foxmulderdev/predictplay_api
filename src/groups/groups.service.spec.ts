@@ -1,9 +1,9 @@
 import { NotFoundException } from '@nestjs/common';
 import type { Connection, Model } from 'mongoose';
 import { Types } from 'mongoose';
-import { GroupsService } from './groups.service';
-import { Group } from './schemas/group.schema';
-import { GroupMember } from './schemas/group-member.schema';
+import { GroupsService } from './groups.service.js';
+import { Group } from './schemas/group.schema.js';
+import { GroupMember } from './schemas/group-member.schema.js';
 
 describe('Groups membership access', () => {
   it.each(['findOne', 'findMembers'] as const)(

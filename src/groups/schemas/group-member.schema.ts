@@ -1,7 +1,7 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Types } from 'mongoose';
-import { User } from '../../users/schemas/user.schema';
-import { Group } from './group.schema';
+import { User } from '../../users/schemas/user.schema.js';
+import { Group } from './group.schema.js';
 
 export enum GroupRole {
   Owner = 'owner',

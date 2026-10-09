@@ -1,6 +1,6 @@
 import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from '@nestjs/common';
-import type { AuthenticatedRequest } from './auth.guard';
-import { UserRole } from '../../users/user-role.enum';
+import type { AuthenticatedRequest } from './auth.guard.js';
+import { UserRole } from '../../users/user-role.enum.js';
 
 @Injectable()
 export class AdminGuard implements CanActivate {

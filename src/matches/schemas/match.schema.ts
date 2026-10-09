@@ -1,7 +1,7 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Types } from 'mongoose';
 import type { HydratedDocument } from 'mongoose';
-import { MatchOutcome } from '../../common/match-outcome';
+import { MatchOutcome } from '../../common/match-outcome.js';
 
 export enum MatchStatus {
   Scheduled = 'scheduled',
@@ -11,7 +11,7 @@ export enum MatchStatus {
   Cancelled = 'cancelled',
 }
 
-export { MatchOutcome as MatchResult } from '../../common/match-outcome';
+export { MatchOutcome as MatchResult } from '../../common/match-outcome.js';
 
 @Schema({ timestamps: true })
 export class Match {

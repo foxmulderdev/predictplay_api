@@ -1,14 +1,14 @@
 import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
-import { Connection, isObjectIdOrHexString, Model, Types } from 'mongoose';
+import { type Connection, isObjectIdOrHexString, Model, Types } from 'mongoose';
 import type { ClientSession } from 'mongoose';
 import { randomBytes } from 'node:crypto';
-import { GroupsService } from '../groups/groups.service';
-import { Group } from '../groups/schemas/group.schema';
-import { GroupMember, GroupRole } from '../groups/schemas/group-member.schema';
-import { Pool, PoolStatus } from './schemas/pool.schema';
-import { PoolInvite } from './schemas/pool-invite.schema';
-import { PoolMember } from './schemas/pool-member.schema';
+import { GroupsService } from '../groups/groups.service.js';
+import { Group } from '../groups/schemas/group.schema.js';
+import { GroupMember, GroupRole } from '../groups/schemas/group-member.schema.js';
+import { Pool, PoolStatus } from './schemas/pool.schema.js';
+import { PoolInvite } from './schemas/pool-invite.schema.js';
+import { PoolMember } from './schemas/pool-member.schema.js';
 
 @Injectable()
 export class PoolInvitesService {

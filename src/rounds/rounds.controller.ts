@@ -1,9 +1,9 @@
 import { Body, Controller, Get, Param, Patch, Post, UseGuards, ValidationPipe } from '@nestjs/common';
-import { AuthGuard } from '../auth/guards/auth.guard';
-import { AdminGuard } from '../auth/guards/admin.guard';
-import { CreateRoundDto } from './dto/create-round.dto';
-import { UpdateRoundDto } from './dto/update-round.dto';
-import { RoundsService } from './rounds.service';
+import { AuthGuard } from '../auth/guards/auth.guard.js';
+import { AdminGuard } from '../auth/guards/admin.guard.js';
+import { CreateRoundDto } from './dto/create-round.dto.js';
+import { UpdateRoundDto } from './dto/update-round.dto.js';
+import { RoundsService } from './rounds.service.js';
 
 @Controller()
 @UseGuards(AuthGuard)

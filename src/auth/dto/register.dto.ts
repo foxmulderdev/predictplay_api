@@ -1,6 +1,6 @@
 import { Transform } from 'class-transformer';
 import { IsString, MaxLength, MinLength } from 'class-validator';
-import { LoginDto } from './login.dto';
+import { LoginDto } from './login.dto.js';
 
 export class RegisterDto extends LoginDto {
   @Transform(({ value }: { value: unknown }) =>

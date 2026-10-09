@@ -1,8 +1,8 @@
 import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
-import { AuthGuard } from '../auth/guards/auth.guard';
-import { AdminGuard } from '../auth/guards/admin.guard';
-import { CreateSportDto } from './dto/create-sport.dto';
-import { SportsService } from './sports.service';
+import { AuthGuard } from '../auth/guards/auth.guard.js';
+import { AdminGuard } from '../auth/guards/admin.guard.js';
+import { CreateSportDto } from './dto/create-sport.dto.js';
+import { SportsService } from './sports.service.js';
 
 @Controller()
 @UseGuards(AuthGuard)

@@ -1,13 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
-import { Group } from '../groups/schemas/group.schema';
-import { Pool } from '../pools/schemas/pool.schema';
-import { PoolMember } from '../pools/schemas/pool-member.schema';
-import { PoolRound } from '../pools/schemas/pool-round.schema';
-import { Round } from '../rounds/schemas/round.schema';
-import { Match, MatchStatus } from '../matches/schemas/match.schema';
-import { Prediction } from '../predictions/schemas/prediction.schema';
+import { Group } from '../groups/schemas/group.schema.js';
+import { Pool } from '../pools/schemas/pool.schema.js';
+import { PoolMember } from '../pools/schemas/pool-member.schema.js';
+import { PoolRound } from '../pools/schemas/pool-round.schema.js';
+import { Round } from '../rounds/schemas/round.schema.js';
+import { Match, MatchStatus } from '../matches/schemas/match.schema.js';
+import { Prediction } from '../predictions/schemas/prediction.schema.js';
 @Injectable()
 export class HomeService {
  constructor(@InjectModel(Group.name) private groups:Model<Group>,@InjectModel(Pool.name) private pools:Model<Pool>,@InjectModel(PoolMember.name) private members:Model<PoolMember>,@InjectModel(PoolRound.name) private links:Model<PoolRound>,@InjectModel(Round.name) private rounds:Model<Round>,@InjectModel(Match.name) private matches:Model<Match>,@InjectModel(Prediction.name) private predictions:Model<Prediction>) {}

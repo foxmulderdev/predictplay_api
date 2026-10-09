@@ -1,10 +1,10 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
-import { AuthModule } from '../auth/auth.module';
-import { GroupsController } from './groups.controller';
-import { GroupsService } from './groups.service';
-import { Group, GroupSchema } from './schemas/group.schema';
-import { GroupMember, GroupMemberSchema } from './schemas/group-member.schema';
+import { AuthModule } from '../auth/auth.module.js';
+import { GroupsController } from './groups.controller.js';
+import { GroupsService } from './groups.service.js';
+import { Group, GroupSchema } from './schemas/group.schema.js';
+import { GroupMember, GroupMemberSchema } from './schemas/group-member.schema.js';
 
 @Module({
   imports: [

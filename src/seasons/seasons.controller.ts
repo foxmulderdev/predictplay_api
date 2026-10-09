@@ -1,10 +1,10 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, UseGuards, ValidationPipe } from '@nestjs/common';
-import { AuthGuard } from '../auth/guards/auth.guard';
-import { AdminGuard } from '../auth/guards/admin.guard';
-import { CreateSeasonDto } from './dto/create-season.dto';
-import { AddSeasonTeamDto } from './dto/add-season-team.dto';
-import { UpdateSeasonDto } from './dto/update-season.dto';
-import { SeasonsService } from './seasons.service';
+import { AuthGuard } from '../auth/guards/auth.guard.js';
+import { AdminGuard } from '../auth/guards/admin.guard.js';
+import { CreateSeasonDto } from './dto/create-season.dto.js';
+import { AddSeasonTeamDto } from './dto/add-season-team.dto.js';
+import { UpdateSeasonDto } from './dto/update-season.dto.js';
+import { SeasonsService } from './seasons.service.js';
 
 @Controller()
 @UseGuards(AuthGuard)

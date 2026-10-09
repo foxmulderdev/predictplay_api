@@ -8,15 +8,15 @@ import {
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import type { ClientSession } from 'mongoose';
-import { toObjectId } from '../common/catalog.utils';
-import { Match, MatchStatus } from '../matches/schemas/match.schema';
-import { MatchOutcome } from '../common/match-outcome';
-import { Pool } from '../pools/schemas/pool.schema';
-import { PoolStatus } from '../pools/schemas/pool.schema';
-import { PoolMember } from '../pools/schemas/pool-member.schema';
-import { PoolRound } from '../pools/schemas/pool-round.schema';
-import { SavePredictionDto } from './dto/save-prediction.dto';
-import { Prediction, toPublicPrediction } from './schemas/prediction.schema';
+import { toObjectId } from '../common/catalog.utils.js';
+import { Match, MatchStatus } from '../matches/schemas/match.schema.js';
+import { MatchOutcome } from '../common/match-outcome.js';
+import { Pool } from '../pools/schemas/pool.schema.js';
+import { PoolStatus } from '../pools/schemas/pool.schema.js';
+import { PoolMember } from '../pools/schemas/pool-member.schema.js';
+import { PoolRound } from '../pools/schemas/pool-round.schema.js';
+import { SavePredictionDto } from './dto/save-prediction.dto.js';
+import { Prediction, toPublicPrediction } from './schemas/prediction.schema.js';
 
 @Injectable()
 export class PredictionsService {

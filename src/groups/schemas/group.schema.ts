@@ -1,7 +1,7 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Types } from 'mongoose';
 import type { HydratedDocument } from 'mongoose';
-import { User } from '../../users/schemas/user.schema';
+import { User } from '../../users/schemas/user.schema.js';
 
 export type GroupDocument = HydratedDocument<Group>;
 

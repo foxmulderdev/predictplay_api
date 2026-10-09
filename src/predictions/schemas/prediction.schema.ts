@@ -1,9 +1,9 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Types } from 'mongoose';
 import type { HydratedDocument } from 'mongoose';
-import { MatchOutcome } from '../../common/match-outcome';
+import { MatchOutcome } from '../../common/match-outcome.js';
 
-export { MatchOutcome as PredictionChoice } from '../../common/match-outcome';
+export { MatchOutcome as PredictionChoice } from '../../common/match-outcome.js';
 
 @Schema({ timestamps: true })
 export class Prediction {

@@ -1,10 +1,10 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
-import { AuthModule } from '../auth/auth.module';
+import { AuthModule } from '../auth/auth.module.js';
 
-import { SportsController } from './sports.controller';
-import { SportsService } from './sports.service';
-import { Sport, SportSchema } from './schemas/sport.schema';
+import { SportsController } from './sports.controller.js';
+import { SportsService } from './sports.service.js';
+import { Sport, SportSchema } from './schemas/sport.schema.js';
 
 @Module({
   imports: [

@@ -1,9 +1,9 @@
 import { Body, Controller, Get, Param, Patch, Post, UseGuards, ValidationPipe } from '@nestjs/common';
-import { AuthGuard } from '../auth/guards/auth.guard';
-import { AdminGuard } from '../auth/guards/admin.guard';
-import { CreateLeagueDto } from './dto/create-league.dto';
-import { UpdateLeagueDto } from './dto/update-league.dto';
-import { LeaguesService } from './leagues.service';
+import { AuthGuard } from '../auth/guards/auth.guard.js';
+import { AdminGuard } from '../auth/guards/admin.guard.js';
+import { CreateLeagueDto } from './dto/create-league.dto.js';
+import { UpdateLeagueDto } from './dto/update-league.dto.js';
+import { LeaguesService } from './leagues.service.js';
 
 @Controller()
 @UseGuards(AuthGuard)

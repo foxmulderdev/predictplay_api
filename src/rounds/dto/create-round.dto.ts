@@ -1,6 +1,6 @@
 import { Transform } from 'class-transformer';
 import { IsDateString, IsEnum, IsInt, IsString, Min, MinLength, ValidateIf } from 'class-validator';
-import { RoundStatus } from '../schemas/round.schema';
+import { RoundStatus } from '../schemas/round.schema.js';
 
 export class CreateRoundDto {
   @IsInt()

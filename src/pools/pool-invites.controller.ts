@@ -1,7 +1,7 @@
 import { Controller, Get, Param, Post, Req, UseGuards } from '@nestjs/common';
-import { AuthGuard } from '../auth/guards/auth.guard';
-import type { AuthenticatedRequest } from '../auth/guards/auth.guard';
-import { PoolInvitesService } from './pool-invites.service';
+import { AuthGuard } from '../auth/guards/auth.guard.js';
+import type { AuthenticatedRequest } from '../auth/guards/auth.guard.js';
+import { PoolInvitesService } from './pool-invites.service.js';
 
 @Controller()
 export class PoolInvitesController {

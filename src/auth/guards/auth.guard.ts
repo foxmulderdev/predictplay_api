@@ -3,9 +3,9 @@ import type { CanActivate, ExecutionContext } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import type { Request } from 'express';
 import { isObjectIdOrHexString } from 'mongoose';
-import { toPublicUser } from '../../users/schemas/user.schema';
-import { UsersService } from '../../users/users.service';
-import { SESSION_COOKIE } from '../auth.service';
+import { toPublicUser } from '../../users/schemas/user.schema.js';
+import { UsersService } from '../../users/users.service.js';
+import { SESSION_COOKIE } from '../auth.service.js';
 
 export type AuthenticatedRequest = Request & {
   user: ReturnType<typeof toPublicUser>;

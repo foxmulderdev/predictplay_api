@@ -1,16 +1,16 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
-import { toObjectId, rethrowDuplicate, validateDateRange } from '../common/catalog.utils';
-import { LeaguesService } from '../leagues/leagues.service';
-import { TeamsService } from '../teams/teams.service';
-import { CreateSeasonDto } from './dto/create-season.dto';
-import { Season, toPublicSeason } from './schemas/season.schema';
-import { SeasonTeam } from './schemas/season-team.schema';
-import { AddSeasonTeamDto } from './dto/add-season-team.dto';
-import { toPublicTeam } from '../teams/schemas/team.schema';
-import { UpdateSeasonDto } from './dto/update-season.dto';
-import { Match } from '../matches/schemas/match.schema';
+import { toObjectId, rethrowDuplicate, validateDateRange } from '../common/catalog.utils.js';
+import { LeaguesService } from '../leagues/leagues.service.js';
+import { TeamsService } from '../teams/teams.service.js';
+import { CreateSeasonDto } from './dto/create-season.dto.js';
+import { Season, toPublicSeason } from './schemas/season.schema.js';
+import { SeasonTeam } from './schemas/season-team.schema.js';
+import { AddSeasonTeamDto } from './dto/add-season-team.dto.js';
+import { toPublicTeam } from '../teams/schemas/team.schema.js';
+import { UpdateSeasonDto } from './dto/update-season.dto.js';
+import { Match } from '../matches/schemas/match.schema.js';
 
 @Injectable()
 export class SeasonsService {

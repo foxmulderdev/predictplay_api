@@ -1,5 +1,5 @@
 import { IsEnum } from 'class-validator';
-import { MatchOutcome } from '../../common/match-outcome';
+import { MatchOutcome } from '../../common/match-outcome.js';
 
 export class SavePredictionDto {
   @IsEnum(MatchOutcome)

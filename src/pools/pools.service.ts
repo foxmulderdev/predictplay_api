@@ -1,18 +1,18 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
-import { Connection, isObjectIdOrHexString, Model, Types } from 'mongoose';
-import { GroupsService } from '../groups/groups.service';
-import { SeasonsService } from '../seasons/seasons.service';
-import { User } from '../users/schemas/user.schema';
-import { CreatePoolDto } from './dto/create-pool.dto';
-import { Pool, PoolStatus, toPublicPool } from './schemas/pool.schema';
-import type { PoolDocument } from './schemas/pool.schema';
-import { PoolMember } from './schemas/pool-member.schema';
-import { Prediction } from '../predictions/schemas/prediction.schema';
-import { Round } from '../rounds/schemas/round.schema';
-import { Match } from '../matches/schemas/match.schema';
-import { PoolRound } from './schemas/pool-round.schema';
-import { GroupRole } from '../groups/schemas/group-member.schema';
+import { type Connection, isObjectIdOrHexString, Model, Types } from 'mongoose';
+import { GroupsService } from '../groups/groups.service.js';
+import { SeasonsService } from '../seasons/seasons.service.js';
+import { User } from '../users/schemas/user.schema.js';
+import { CreatePoolDto } from './dto/create-pool.dto.js';
+import { Pool, PoolStatus, toPublicPool } from './schemas/pool.schema.js';
+import type { PoolDocument } from './schemas/pool.schema.js';
+import { PoolMember } from './schemas/pool-member.schema.js';
+import { Prediction } from '../predictions/schemas/prediction.schema.js';
+import { Round } from '../rounds/schemas/round.schema.js';
+import { Match } from '../matches/schemas/match.schema.js';
+import { PoolRound } from './schemas/pool-round.schema.js';
+import { GroupRole } from '../groups/schemas/group-member.schema.js';
 
 @Injectable()
 export class PoolsService {

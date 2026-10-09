@@ -1,13 +1,13 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
-import { AuthModule } from '../auth/auth.module';
-import { PredictionsModule } from '../predictions/predictions.module';
-import { RoundsModule } from '../rounds/rounds.module';
-import { SeasonsModule } from '../seasons/seasons.module';
-import { TeamsModule } from '../teams/teams.module';
-import { MatchesController } from './matches.controller';
-import { MatchesService } from './matches.service';
-import { Match, MatchSchema } from './schemas/match.schema';
+import { AuthModule } from '../auth/auth.module.js';
+import { PredictionsModule } from '../predictions/predictions.module.js';
+import { RoundsModule } from '../rounds/rounds.module.js';
+import { SeasonsModule } from '../seasons/seasons.module.js';
+import { TeamsModule } from '../teams/teams.module.js';
+import { MatchesController } from './matches.controller.js';
+import { MatchesService } from './matches.service.js';
+import { Match, MatchSchema } from './schemas/match.schema.js';
 
 @Module({
   imports: [

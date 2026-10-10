@@ -252,7 +252,7 @@ export class PushService {
         if (!await this.subscriptions.exists(filter)) continue;
         operation = 'webPush.sendNotification';
         await webPush.sendNotification(subscription, JSON.stringify({
-          title: 'Tino', body: 'Esta es una notificación de prueba.',
+          title: 'PredictPlay', body: 'Esta es una notificación de prueba.',
           tag: `test-${poolId}-${now.getTime()}`, data: { type: 'test', poolId },
         }), { vapidDetails, TTL: 60, timeout: 5000 });
         accepted++;

@@ -13,6 +13,7 @@ import { Round } from '../rounds/schemas/round.schema.js';
 import { Match } from '../matches/schemas/match.schema.js';
 import { PoolRound } from './schemas/pool-round.schema.js';
 import { GroupRole } from '../groups/schemas/group-member.schema.js';
+import { getRoundLocks } from '../rounds/round-lock.utils.js';
 
 @Injectable()
 export class PoolsService {
@@ -127,9 +128,11 @@ export class PoolsService {
     const links = await this.poolRounds.find({ poolId: pool._id }).select('roundId').exec();
     const rounds = await this.rounds.find({ seasonId: pool.seasonId, _id: { $in: links.map((link) => link.roundId) } })
       .sort({ number: 1, _id: 1 }).exec();
+    const locks = await getRoundLocks(this.matches, rounds.map(round => round._id));
     return rounds.map((round) => ({
       id: round._id.toString(), seasonId: round.seasonId.toString(), number: round.number,
       name: round.name, startDate: round.startDate, endDate: round.endDate, status: round.status,
+      ...locks.get(round._id.toString()),
     }));
   }
 
@@ -207,6 +210,10 @@ export class PoolsService {
 
   async roundStandings(userId: string, poolId: string, roundId: string) {
     const pool = await this.requireGroupMembership(userId, poolId);
+    const participantId = new Types.ObjectId(userId);
+    if (!await this.members.exists({ poolId: pool._id, userId: participantId })) {
+      throw new ForbiddenException('Debes participar en esta quiniela para consultar los pronósticos');
+    }
     if (!isObjectIdOrHexString(roundId)) {
       throw new NotFoundException('Jornada no encontrada');
     }
@@ -222,14 +229,17 @@ export class PoolsService {
     const matches = await this.matches.find({
       roundId: roundObjectId,
       seasonId: pool.seasonId,
-    }).select('_id kickoffAt').exec();
+    }).select('_id').exec();
     const matchIds = matches.map((match) => match._id);
-    const startedMatchIds = matches.filter(match => match.kickoffAt.getTime() <= Date.now()).map(match => match._id);
-    const visiblePredictions = await this.predictions.find({
+    const locks = await getRoundLocks(this.matches, [roundObjectId]);
+    const isLocked = locks.get(roundObjectId.toString())?.isLocked === true;
+    const visibleFilter = {
       poolId: pool._id,
       matchId: { $in: matchIds },
-      $or: [{ userId: new Types.ObjectId(userId) }, { matchId: { $in: startedMatchIds } }],
-    }).select('userId matchId prediction').lean().exec();
+      ...(isLocked ? {} : { userId: participantId }),
+    };
+    const visiblePredictions = await this.predictions.find(visibleFilter)
+      .select('userId matchId prediction').lean().exec();
     const selections = new Map<string, Record<string, Prediction['prediction']>>();
     for (const prediction of visiblePredictions) {
       const participantId = prediction.userId.toString();
@@ -246,7 +256,7 @@ export class PoolsService {
       _id: Types.ObjectId; points: number; correctPredictions: number;
       incorrectPredictions: number; totalPredictions: number;
     }>([
-      { $match: { poolId: pool._id, matchId: { $in: matchIds } } },
+      { $match: visibleFilter },
       { $group: {
         _id: '$userId',
         points: { $sum: { $ifNull: ['$points', 0] } },
@@ -259,6 +269,7 @@ export class PoolsService {
     const rows = members.flatMap((member) => {
       if (!member.userId) return [];
       const total = byUser.get(member.userId._id.toString());
+      if (!total || total.totalPredictions === 0) return [];
       return [{ userId: member.userId._id.toString(), name: member.userId.name,
         predictions: selections.get(member.userId._id.toString()) ?? {},
         points: total?.points ?? 0, correctPredictions: total?.correctPredictions ?? 0,

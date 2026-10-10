@@ -15,6 +15,7 @@ import { Pool } from '../pools/schemas/pool.schema.js';
 import { PoolStatus } from '../pools/schemas/pool.schema.js';
 import { PoolMember } from '../pools/schemas/pool-member.schema.js';
 import { PoolRound } from '../pools/schemas/pool-round.schema.js';
+import { getRoundLocks } from '../rounds/round-lock.utils.js';
 import { SavePredictionDto } from './dto/save-prediction.dto.js';
 import { Prediction, toPublicPrediction } from './schemas/prediction.schema.js';
 
@@ -53,8 +54,13 @@ export class PredictionsService {
     if (!await this.poolRounds.exists({ poolId: pool._id, roundId: match.roundId })) {
       throw new ConflictException('La jornada no está habilitada para esta quiniela');
     }
+    const locks = await getRoundLocks(this.matches, [match.roundId]);
+    if (locks.get(match.roundId.toString())?.isLocked !== false) {
+      throw new ConflictException({
+        statusCode: 409, code: 'ROUND_LOCKED', message: 'La jornada está bloqueada para pronósticos',
+      });
+    }
     if (
-      Date.now() >= match.kickoffAt.getTime() ||
       match.status === MatchStatus.Finished ||
       match.status === MatchStatus.Cancelled
     ) {

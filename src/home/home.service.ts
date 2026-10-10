@@ -26,10 +26,19 @@ export class HomeService {
   const now=new Date(); const out=pools.map(p=>{const xs=(lm.get(p._id.toString())??[]).map(l=>{const r=rm.get(l.roundId.toString());return r?{round:r,matches:mm.get(r._id.toString())??[]}:null}).filter((x):x is {round:any,matches:any[]}=>!!x&&x.matches.length>0);const cur=this.current(xs,now);const progress=cur?this.progress(cur.matches,p._id,uid,pm,now,p.status):null;return {poolId:p._id.toString(),poolName:p.name,poolStatus:p.status,group:gm.get(p.groupId.toString())?{id:p.groupId.toString(),name:gm.get(p.groupId.toString())!.name}:null,currentRound:cur?{id:cur.round._id.toString(),number:cur.round.number,name:cur.round.name,...progress}:null,recentResult:this.recent(xs,cur?.round.number,p._id,uid,pm,allMembers)};});
   out.sort((a,b)=>{if(a.poolStatus!==b.poolStatus)return a.poolStatus==='active'?-1:1;return (a.currentRound?.nextKickoffAt?.getTime()??Infinity)-(b.currentRound?.nextKickoffAt?.getTime()??Infinity);});const active=out.filter(x=>x.poolStatus==='active');return {summary:{activePools:active.length,pendingRounds:active.filter(x=>(x.currentRound?.pendingPredictions??0)>0).length,pendingPredictions:active.reduce((n,x)=>n+(x.currentRound?.pendingPredictions??0),0)},pools:out};
  }
- private current(xs:{round:any,matches:any[]}[],now:Date){const running=xs.filter(x=>x.matches.some(m=>new Date(m.kickoffAt)<=now)&&x.matches.some(m=>new Date(m.kickoffAt)<=now&&!([MatchStatus.Finished,MatchStatus.Cancelled,MatchStatus.Postponed] as string[]).includes(m.status))).sort((a,b)=>a.round.number-b.round.number)[0];if(running)return running;const future=xs.filter(x=>x.matches.every(m=>new Date(m.kickoffAt)>now)).sort((a,b)=>this.first(a.matches)-this.first(b.matches))[0];return future??xs.sort((a,b)=>b.round.number-a.round.number)[0]??null;}
+ private current(xs:{round:any,matches:any[]}[],now:Date){
+  const unfinished=xs.filter(x=>!this.finished(x.matches));
+  const running=unfinished.filter(x=>x.matches.some(m=>new Date(m.kickoffAt)<=now||m.status===MatchStatus.InProgress))
+   .sort((a,b)=>a.round.number-b.round.number)[0];
+  if(running)return running;
+  const future=unfinished.filter(x=>x.matches.every(m=>new Date(m.kickoffAt)>now))
+   .sort((a,b)=>this.first(a.matches)-this.first(b.matches)||a.round.number-b.round.number)[0];
+  return future??unfinished.sort((a,b)=>a.round.number-b.round.number)[0]??[...xs].sort((a,b)=>b.round.number-a.round.number)[0]??null;
+ }
+ private finished(ms:Pick<Match,'status'>[]){return ms.length>0&&ms.every(m=>m.status===MatchStatus.Finished||m.status===MatchStatus.Cancelled);}
  private first(ms:any[]){return Math.min(...ms.map(m=>new Date(m.kickoffAt).getTime()));}
  private recent(xs:{round:any,matches:any[]}[],currentNumber:number|undefined,pid:Types.ObjectId,uid:Types.ObjectId,pm:Map<string,any>,members:any[]){
-  const candidates=xs.filter(x=>currentNumber===undefined||x.round.number<currentNumber).filter(x=>x.matches.some(m=>m.status===MatchStatus.Finished));
+  const candidates=xs.filter(x=>currentNumber===undefined||x.round.number<currentNumber).filter(x=>this.finished(x.matches)&&x.matches.some(m=>m.status===MatchStatus.Finished));
   const selected=[...candidates].sort((a,b)=>b.round.number-a.round.number)[0]; if(!selected)return null;
   const poolMembers=members.filter(m=>m.poolId.toString()===pid.toString());
   const rows=poolMembers.map(member=>{const ps=selected.matches.map(m=>pm.get(`${pid}:${m._id}:${member.userId}`)).filter(Boolean);return {userId:member.userId.toString(),points:ps.reduce((n,p)=>n+(p.points??0),0),correct:ps.filter(p=>p.isCorrect===true).length};});

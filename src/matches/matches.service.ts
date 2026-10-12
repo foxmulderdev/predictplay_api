@@ -56,6 +56,21 @@ export class MatchesService {
     return items.map(toPublicMatch);
   }
 
+  async initializeStartedMatches() {
+    const result = await this.items.updateMany({
+      kickoffAt: { $type: 'date', $lte: new Date() },
+      $or: [
+        { status: MatchStatus.Scheduled },
+        { status: MatchStatus.InProgress, $or: [{ homeScore: null }, { awayScore: null }] },
+      ],
+    }, [{ $set: {
+      status: MatchStatus.InProgress,
+      homeScore: { $ifNull: ['$homeScore', 0] },
+      awayScore: { $ifNull: ['$awayScore', 0] },
+    } }], { updatePipeline: true }).exec();
+    return { updated: result.modifiedCount };
+  }
+
   async findOne(id: string) {
     return toPublicMatch(await this.requireOne(id));
   }

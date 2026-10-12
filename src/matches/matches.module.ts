@@ -7,6 +7,8 @@ import { SeasonsModule } from '../seasons/seasons.module.js';
 import { TeamsModule } from '../teams/teams.module.js';
 import { MatchesController } from './matches.controller.js';
 import { MatchesService } from './matches.service.js';
+import { MatchesSyncController } from './matches-sync.controller.js';
+import { PushCronGuard } from '../push/push-cron.guard.js';
 import { Match, MatchSchema } from './schemas/match.schema.js';
 
 @Module({
@@ -20,8 +22,8 @@ import { Match, MatchSchema } from './schemas/match.schema.js';
       { name: Match.name, schema: MatchSchema },
     ]),
   ],
-  controllers: [MatchesController],
-  providers: [MatchesService],
+  controllers: [MatchesController, MatchesSyncController],
+  providers: [MatchesService, PushCronGuard],
   exports: [MatchesService],
 })
 export class MatchesModule {}

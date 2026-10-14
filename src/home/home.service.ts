@@ -8,12 +8,13 @@ import { PoolRound } from '../pools/schemas/pool-round.schema.js';
 import { Round } from '../rounds/schemas/round.schema.js';
 import { Match, MatchStatus } from '../matches/schemas/match.schema.js';
 import { Prediction } from '../predictions/schemas/prediction.schema.js';
+import { PoolsService } from '../pools/pools.service.js';
 @Injectable()
 export class HomeService {
- constructor(@InjectModel(Group.name) private groups:Model<Group>,@InjectModel(Pool.name) private pools:Model<Pool>,@InjectModel(PoolMember.name) private members:Model<PoolMember>,@InjectModel(PoolRound.name) private links:Model<PoolRound>,@InjectModel(Round.name) private rounds:Model<Round>,@InjectModel(Match.name) private matches:Model<Match>,@InjectModel(Prediction.name) private predictions:Model<Prediction>) {}
+ constructor(@InjectModel(Group.name) private groups:Model<Group>,@InjectModel(Pool.name) private pools:Model<Pool>,@InjectModel(PoolMember.name) private members:Model<PoolMember>,@InjectModel(PoolRound.name) private links:Model<PoolRound>,@InjectModel(Round.name) private rounds:Model<Round>,@InjectModel(Match.name) private matches:Model<Match>,@InjectModel(Prediction.name) private predictions:Model<Prediction>, private readonly poolStandings:PoolsService) {}
  async get(userId:string){
   const uid=new Types.ObjectId(userId); const own=await this.members.find({userId:uid}).select('poolId').lean().exec(); const ids=own.map(x=>x.poolId);
-  if(!ids.length)return {summary:{activePools:0,pendingRounds:0,pendingPredictions:0},pools:[]};
+  if(!ids.length)return {summary:{activePools:0,pendingRounds:0,pendingPredictions:0},pools:[],lastChampion:null};
   const [pools,links]=await Promise.all([this.pools.find({_id:{$in:ids}}).lean().exec(),this.links.find({poolId:{$in:ids}}).select('poolId roundId').lean().exec()]);
   const [groups,rounds]=await Promise.all([this.groups.find({_id:{$in:pools.map(p=>p.groupId)}}).select('_id name').lean().exec(),this.rounds.find({_id:{$in:links.map(x=>x.roundId)}}).lean().exec()]);
   const matches=rounds.length?await this.matches.find({roundId:{$in:rounds.map(r=>r._id)}}).lean().exec():[];
@@ -21,10 +22,52 @@ export class HomeService {
    matches.length?this.predictions.find({poolId:{$in:ids},matchId:{$in:matches.map(m=>m._id)}}).lean().exec():Promise.resolve([]),
    this.members.find({poolId:{$in:ids}}).select('poolId userId').lean().exec(),
   ]);
+  const poolById = new Map(pools.map(pool => [pool._id.toString(), pool]));
+  const roundById = new Map(rounds.map(round => [round._id.toString(), round]));
+  const matchesByRound = new Map<string, typeof matches>();
+  const predictionsByRound = new Map<string, typeof preds>();
+  const matchById = new Map(matches.map(match => [match._id.toString(), match]));
+  const participants = new Set(allMembers.map(member => `${member.poolId}:${member.userId}`));
+  for (const match of matches) {
+   const key = match.roundId.toString();
+   const items = matchesByRound.get(key) ?? [];
+   items.push(match);
+   matchesByRound.set(key, items);
+  }
+  for (const prediction of preds) {
+   const match = matchById.get(prediction.matchId.toString());
+   if (!match || !participants.has(`${prediction.poolId}:${prediction.userId}`)) continue;
+   const key = `${prediction.poolId}:${match.roundId}`;
+   const items = predictionsByRound.get(key) ?? [];
+   items.push(prediction);
+   predictionsByRound.set(key, items);
+  }
+  const latest = links.flatMap(link => {
+   const pool = poolById.get(link.poolId.toString());
+   const round = roundById.get(link.roundId.toString());
+   const items = matchesByRound.get(link.roundId.toString()) ?? [];
+   const evaluated = predictionsByRound.get(`${link.poolId}:${link.roundId}`) ?? [];
+   if (!pool || !round || !round.seasonId.equals(pool.seasonId) || !items.length
+    || !items.every(match => match.status === MatchStatus.Finished && match.seasonId.equals(pool.seasonId))
+    || !evaluated.length || !evaluated.every(prediction => typeof prediction.isCorrect === 'boolean' && typeof prediction.points === 'number')) return [];
+   // Match has no finishedAt; use its persisted final-result update timestamp.
+   const completedAt = Math.max(...items.map(match => match.updatedAt?.getTime() ?? NaN));
+   return Number.isFinite(completedAt) ? [{ pool, round, completedAt }] : [];
+  }).sort((a, b) => b.completedAt - a.completedAt
+   || a.pool._id.toString().localeCompare(b.pool._id.toString())
+   || a.round._id.toString().localeCompare(b.round._id.toString()))[0];
+  const champion = latest
+   ? (await this.poolStandings.roundStandings(userId, latest.pool._id.toString(), latest.round._id.toString()))[0]
+   : undefined;
+  const lastChampion = latest && champion ? {
+   poolId: latest.pool._id.toString(), poolName: latest.pool.name,
+   roundId: latest.round._id.toString(), roundNumber: latest.round.number,
+   championName: champion.name, correctPredictions: champion.correctPredictions, points: champion.points,
+  } : null;
   const gm=new Map(groups.map(g=>[g._id.toString(),g])), rm=new Map(rounds.map(r=>[r._id.toString(),r])), mm=new Map<string,any[]>(), lm=new Map<string,any[]>(), pm=new Map(preds.map(p=>[`${p.poolId}:${p.matchId}:${p.userId}`,p]));
   for(const m of matches){const k=m.roundId.toString();mm.set(k,[...(mm.get(k)??[]),m]);} for(const l of links){const k=l.poolId.toString();lm.set(k,[...(lm.get(k)??[]),l]);}
   const now=new Date(); const out=pools.map(p=>{const xs=(lm.get(p._id.toString())??[]).map(l=>{const r=rm.get(l.roundId.toString());return r?{round:r,matches:mm.get(r._id.toString())??[]}:null}).filter((x):x is {round:any,matches:any[]}=>!!x&&x.matches.length>0);const cur=this.current(xs,now);const progress=cur?this.progress(cur.matches,p._id,uid,pm,now,p.status):null;return {poolId:p._id.toString(),poolName:p.name,poolStatus:p.status,group:gm.get(p.groupId.toString())?{id:p.groupId.toString(),name:gm.get(p.groupId.toString())!.name}:null,currentRound:cur?{id:cur.round._id.toString(),number:cur.round.number,name:cur.round.name,...progress}:null,recentResult:this.recent(xs,cur?.round.number,p._id,uid,pm,allMembers)};});
-  out.sort((a,b)=>{if(a.poolStatus!==b.poolStatus)return a.poolStatus==='active'?-1:1;return (a.currentRound?.nextKickoffAt?.getTime()??Infinity)-(b.currentRound?.nextKickoffAt?.getTime()??Infinity);});const active=out.filter(x=>x.poolStatus==='active');return {summary:{activePools:active.length,pendingRounds:active.filter(x=>(x.currentRound?.pendingPredictions??0)>0).length,pendingPredictions:active.reduce((n,x)=>n+(x.currentRound?.pendingPredictions??0),0)},pools:out};
+  out.sort((a,b)=>{if(a.poolStatus!==b.poolStatus)return a.poolStatus==='active'?-1:1;return (a.currentRound?.nextKickoffAt?.getTime()??Infinity)-(b.currentRound?.nextKickoffAt?.getTime()??Infinity);});const active=out.filter(x=>x.poolStatus==='active');return {summary:{activePools:active.length,pendingRounds:active.filter(x=>(x.currentRound?.pendingPredictions??0)>0).length,pendingPredictions:active.reduce((n,x)=>n+(x.currentRound?.pendingPredictions??0),0)},pools:out,lastChampion};
  }
  private current(xs:{round:any,matches:any[]}[],now:Date){
   const unfinished=xs.filter(x=>!this.finished(x.matches));

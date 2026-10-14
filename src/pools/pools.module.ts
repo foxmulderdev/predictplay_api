@@ -36,5 +36,6 @@ import { PoolInvitesService } from './pool-invites.service.js';
   ],
   controllers: [PoolsController, PoolInvitesController],
   providers: [PoolsService, PoolInvitesService],
+  exports: [PoolsService],
 })
 export class PoolsModule {}

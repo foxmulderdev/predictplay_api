@@ -19,6 +19,7 @@ import { RegisterDto } from './dto/register.dto.js';
 import { GoogleLoginDto } from './dto/google-login.dto.js';
 import { AuthGuard } from './guards/auth.guard.js';
 import type { AuthenticatedRequest } from './guards/auth.guard.js';
+import { CookieOriginGuard } from './cookie-origin.guard.js';
 
 @Controller('auth')
 export class AuthController {
@@ -39,6 +40,8 @@ export class AuthController {
   }
 
   @Post('register')
+  @UseGuards(CookieOriginGuard)
+  @Header('Cache-Control', 'no-store')
   register(
     @Body() dto: RegisterDto,
     @Res({ passthrough: true }) response: Response,
@@ -47,6 +50,8 @@ export class AuthController {
   }
 
   @Post('login')
+  @UseGuards(CookieOriginGuard)
+  @Header('Cache-Control', 'no-store')
   @HttpCode(HttpStatus.OK)
   login(
     @Body() dto: LoginDto,
@@ -56,6 +61,8 @@ export class AuthController {
   }
 
   @Post('google')
+  @UseGuards(CookieOriginGuard)
+  @Header('Cache-Control', 'no-store')
   @HttpCode(HttpStatus.OK)
   googleLogin(
     @Body() dto: GoogleLoginDto,
@@ -65,9 +72,19 @@ export class AuthController {
   }
 
   @Post('logout')
+  @UseGuards(CookieOriginGuard)
+  @Header('Cache-Control', 'no-store')
   @HttpCode(HttpStatus.NO_CONTENT)
-  logout(@Res({ passthrough: true }) response: Response) {
-    this.auth.logout(response);
+  logout(@Req() request: Request, @Res({ passthrough: true }) response: Response) {
+    return this.auth.logout(request, response);
+  }
+
+  @Post('refresh')
+  @UseGuards(CookieOriginGuard)
+  @Header('Cache-Control', 'no-store')
+  @HttpCode(HttpStatus.OK)
+  refresh(@Req() request: Request, @Res({ passthrough: true }) response: Response) {
+    return this.auth.refresh(request, response);
   }
 
   @Get('me')

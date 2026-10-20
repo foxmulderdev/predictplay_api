@@ -5,21 +5,17 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { JwtService } from '@nestjs/jwt';
 import { compare, hash } from 'bcrypt';
 import { randomBytes } from 'node:crypto';
 import { OAuth2Client } from 'google-auth-library';
 import type { TokenPayload } from 'google-auth-library';
 import { isEmail } from 'class-validator';
-import type { CookieOptions, Response } from 'express';
-import { toPublicUser } from '../users/schemas/user.schema.js';
-import type { UserDocument } from '../users/schemas/user.schema.js';
+import type { Request, Response } from 'express';
 import { UsersService } from '../users/users.service.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
 import { GoogleLoginDto } from './dto/google-login.dto.js';
-
-export const SESSION_COOKIE = 'tino_session';
+import { SessionsService } from './sessions.service.js';
 
 @Injectable()
 export class AuthService {
@@ -29,19 +25,9 @@ export class AuthService {
 
   constructor(
     private readonly users: UsersService,
-    private readonly jwt: JwtService,
+    private readonly sessions: SessionsService,
     private readonly config: ConfigService,
   ) {}
-
-  private get cookieOptions(): CookieOptions {
-    const isProduction = this.config.get<string>('NODE_ENV') === 'production';
-    return {
-      httpOnly: true,
-      sameSite: isProduction ? 'none' : 'lax',
-      secure: isProduction,
-      path: '/',
-    };
-  }
 
   async register(dto: RegisterDto, response: Response) {
     if (Buffer.byteLength(dto.password, 'utf8') > 72) {
@@ -52,7 +38,7 @@ export class AuthService {
     }
     const passwordHash = await hash(dto.password, 12);
     const user = await this.users.create(dto.name, dto.email, passwordHash);
-    return this.createSession(user, response);
+    return this.sessions.create(user, dto.sessionMode ?? 'standard', response);
   }
 
   async login(dto: LoginDto, response: Response) {
@@ -64,11 +50,15 @@ export class AuthService {
     if (!user || !user.passwordHash || !matches || Buffer.byteLength(dto.password, 'utf8') > 72) {
       throw new UnauthorizedException('Credenciales incorrectas');
     }
-    return this.createSession(user, response);
+    return this.sessions.create(user, dto.sessionMode ?? 'standard', response);
   }
 
-  logout(response: Response) {
-    response.clearCookie(SESSION_COOKIE, this.cookieOptions);
+  logout(request: Request, response: Response) {
+    return this.sessions.logout(request, response);
+  }
+
+  refresh(request: Request, response: Response) {
+    return this.sessions.refresh(request, response);
   }
 
   async googleLogin(dto: GoogleLoginDto, response: Response) {
@@ -96,15 +86,6 @@ export class AuthService {
       ? payload.name.trim()
       : payload.email;
     const user = await this.users.findOrCreateGoogleUser(name, payload.email, payload.sub);
-    return this.createSession(user, response);
-  }
-
-  private async createSession(user: UserDocument, response: Response) {
-    const token = await this.jwt.signAsync({
-      sub: user._id.toString(),
-      email: user.email,
-    });
-    response.cookie(SESSION_COOKIE, token, this.cookieOptions);
-    return { user: toPublicUser(user), token };
+    return this.sessions.create(user, dto.sessionMode ?? 'standard', response);
   }
 }

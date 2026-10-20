@@ -82,12 +82,11 @@ en infraestructura de observabilidad. No se generan ni muestran tokens en consol
 
 ## Sesiones JWT
 
-Los JWT emitidos anteriormente permanecen válidos hasta su expiración actual.
-Se conserva deliberadamente el contrato de sesiones existente. La revocación
-inmediata requerirá un cambio coordinado: versión de sesión o fecha de cambio
-de contraseña persistida, emisión del claim correspondiente y validación en
-AuthGuard con transición compatible para tokens previos. No se cambia JWT_SECRET
-ni se invalida globalmente a los demás usuarios.
+El cambio de contraseña incrementa sessionVersion en la misma escritura que
+actualiza passwordHash y consume el token. AuthGuard y refresh verifican esa
+versión para invalidar todas las sesiones del usuario, incluidos JWT anteriores
+sin versión (versión implícita 0). No se cambia JWT_SECRET ni se afecta a otros
+usuarios. Ver [SESSIONS.md](SESSIONS.md) para rotación, compatibilidad y cookies.
 
 ## Validación pendiente
 

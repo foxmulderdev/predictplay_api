@@ -6,6 +6,9 @@ export type UserDocument = HydratedDocument<User>;
 
 @Schema({ timestamps: true })
 export class User {
+  @Prop({ type: Number, default: 0 })
+  sessionVersion: number;
+
   @Prop({ required: true, trim: true })
   name: string;
 

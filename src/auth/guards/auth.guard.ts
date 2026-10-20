@@ -5,7 +5,8 @@ import type { Request } from 'express';
 import { isObjectIdOrHexString } from 'mongoose';
 import { toPublicUser } from '../../users/schemas/user.schema.js';
 import { UsersService } from '../../users/users.service.js';
-import { SESSION_COOKIE } from '../auth.service.js';
+import { SESSION_COOKIE, SessionsService } from '../sessions.service.js';
+import { CookieOriginGuard } from '../cookie-origin.guard.js';
 
 export type AuthenticatedRequest = Request & {
   user: ReturnType<typeof toPublicUser>;
@@ -16,6 +17,8 @@ export class AuthGuard implements CanActivate {
   constructor(
     private readonly jwt: JwtService,
     private readonly users: UsersService,
+    private readonly sessions: SessionsService,
+    private readonly cookieOrigin: CookieOriginGuard,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -28,8 +31,11 @@ export class AuthGuard implements CanActivate {
     if (typeof token !== 'string' || !token) {
       throw new UnauthorizedException();
     }
+    if (!bearerToken && !['GET', 'HEAD', 'OPTIONS'].includes(request.method)) {
+      this.cookieOrigin.assertAllowed(request);
+    }
 
-    let payload: { sub?: unknown; email?: unknown; exp?: unknown };
+    let payload: { sub?: unknown; email?: unknown; exp?: unknown; sid?: unknown; sv?: unknown };
     try {
       payload = await this.jwt.verifyAsync<typeof payload>(token);
     } catch {
@@ -48,6 +54,8 @@ export class AuthGuard implements CanActivate {
     if (!user) {
       throw new UnauthorizedException();
     }
+    if ((payload.sv ?? 0) !== (user.sessionVersion ?? 0)) throw new UnauthorizedException();
+    if (payload.sid !== undefined) await this.sessions.assertActive(payload.sid, user);
     request.user = toPublicUser(user);
     return true;
   }

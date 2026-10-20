@@ -39,6 +39,7 @@ export class UsersService {
       passwordHash: { $type: 'string', $ne: '' },
     }, {
       $set: { passwordHash },
+      $inc: { sessionVersion: 1 },
       $unset: { passwordResetTokenHash: 1, passwordResetExpiresAt: 1 },
     }).exec();
     return result.modifiedCount === 1;

@@ -10,12 +10,19 @@ import { AdminGuard } from './guards/admin.guard.js';
 import { MongooseModule } from '@nestjs/mongoose';
 import { PasswordRecoveryService } from './password-recovery.service.js';
 import { RecoveryRateLimit, RecoveryRateLimitSchema } from './recovery-rate-limit.schema.js';
+import { AuthSession, AuthSessionSchema, RefreshToken, RefreshTokenSchema } from './session.schema.js';
+import { SessionsService } from './sessions.service.js';
+import { CookieOriginGuard } from './cookie-origin.guard.js';
 
 @Module({
   imports: [
     ConfigModule,
     UsersModule,
-    MongooseModule.forFeature([{ name: RecoveryRateLimit.name, schema: RecoveryRateLimitSchema }]),
+    MongooseModule.forFeature([
+      { name: RecoveryRateLimit.name, schema: RecoveryRateLimitSchema },
+      { name: AuthSession.name, schema: AuthSessionSchema },
+      { name: RefreshToken.name, schema: RefreshTokenSchema },
+    ]),
     JwtModule.registerAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
@@ -33,7 +40,7 @@ import { RecoveryRateLimit, RecoveryRateLimitSchema } from './recovery-rate-limi
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, AuthGuard, AdminGuard, PasswordRecoveryService],
-  exports: [AuthGuard, AdminGuard, JwtModule, UsersModule],
+  providers: [AuthService, AuthGuard, AdminGuard, PasswordRecoveryService, SessionsService, CookieOriginGuard],
+  exports: [AuthGuard, AdminGuard, JwtModule, UsersModule, SessionsService, CookieOriginGuard],
 })
 export class AuthModule {}

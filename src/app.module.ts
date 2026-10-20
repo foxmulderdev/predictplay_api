@@ -15,6 +15,7 @@ import { MatchesModule } from './matches/matches.module.js';
 import { PredictionsModule } from './predictions/predictions.module.js';
 import { HomeModule } from './home/home.module.js';
 import { PushModule } from './push/push.module.js';
+import { PaymentAccountsModule } from './payment-accounts/payment-accounts.module.js';
 
 @Module({
   imports: [
@@ -37,6 +38,7 @@ import { PushModule } from './push/push.module.js';
     PredictionsModule,
     HomeModule,
     PushModule,
+    PaymentAccountsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

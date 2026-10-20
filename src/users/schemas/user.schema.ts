@@ -25,6 +25,12 @@ export class User {
   @Prop({ type: String, unique: true, sparse: true })
   googleId?: string;
 
+  @Prop({ select: false, index: true, sparse: true })
+  passwordResetTokenHash?: string;
+
+  @Prop({ type: Date, select: false })
+  passwordResetExpiresAt?: Date;
+
   createdAt: Date;
   updatedAt: Date;
 }

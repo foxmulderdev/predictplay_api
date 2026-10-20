@@ -18,6 +18,32 @@ export class UsersService {
     return this.users.findById(id).exec();
   }
 
+  async setPasswordReset(email: string, tokenHash: string, expiresAt: Date) {
+    return this.users.findOneAndUpdate(
+      { email, passwordHash: { $type: 'string', $ne: '' } },
+      { $set: { passwordResetTokenHash: tokenHash, passwordResetExpiresAt: expiresAt } },
+      { new: true },
+    ).select('email').exec();
+  }
+
+  async clearPasswordReset(tokenHash: string) {
+    await this.users.updateOne({ passwordResetTokenHash: tokenHash }, {
+      $unset: { passwordResetTokenHash: 1, passwordResetExpiresAt: 1 },
+    }).exec();
+  }
+
+  async resetPassword(tokenHash: string, passwordHash: string) {
+    const result = await this.users.updateOne({
+      passwordResetTokenHash: tokenHash,
+      passwordResetExpiresAt: { $gt: new Date() },
+      passwordHash: { $type: 'string', $ne: '' },
+    }, {
+      $set: { passwordHash },
+      $unset: { passwordResetTokenHash: 1, passwordResetExpiresAt: 1 },
+    }).exec();
+    return result.modifiedCount === 1;
+  }
+
   async findOrCreateGoogleUser(name: string, email: string, googleId: string) {
     const normalizedEmail = email.trim().toLowerCase();
     for (let attempt = 0; ; attempt++) {

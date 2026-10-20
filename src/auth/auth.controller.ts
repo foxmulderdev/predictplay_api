@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   HttpCode,
   HttpStatus,
   Post,
@@ -9,7 +10,9 @@ import {
   Res,
   UseGuards,
 } from '@nestjs/common';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
+import { PasswordRecoveryService } from './password-recovery.service.js';
+import { ForgotPasswordDto, ResetPasswordDto } from './dto/password-recovery.dto.js';
 import { AuthService } from './auth.service.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
@@ -19,7 +22,21 @@ import type { AuthenticatedRequest } from './guards/auth.guard.js';
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly auth: AuthService) {}
+  constructor(private readonly auth: AuthService, private readonly recovery: PasswordRecoveryService) {}
+
+  @Post('forgot-password')
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  forgotPassword(@Body() dto: ForgotPasswordDto, @Req() request: Request) {
+    return this.recovery.forgot(dto, request);
+  }
+
+  @Post('reset-password')
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  resetPassword(@Body() dto: ResetPasswordDto, @Req() request: Request) {
+    return this.recovery.reset(dto, request);
+  }
 
   @Post('register')
   register(

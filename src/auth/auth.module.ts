@@ -7,11 +7,15 @@ import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
 import { AuthGuard } from './guards/auth.guard.js';
 import { AdminGuard } from './guards/admin.guard.js';
+import { MongooseModule } from '@nestjs/mongoose';
+import { PasswordRecoveryService } from './password-recovery.service.js';
+import { RecoveryRateLimit, RecoveryRateLimitSchema } from './recovery-rate-limit.schema.js';
 
 @Module({
   imports: [
     ConfigModule,
     UsersModule,
+    MongooseModule.forFeature([{ name: RecoveryRateLimit.name, schema: RecoveryRateLimitSchema }]),
     JwtModule.registerAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
@@ -29,7 +33,7 @@ import { AdminGuard } from './guards/admin.guard.js';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, AuthGuard, AdminGuard],
+  providers: [AuthService, AuthGuard, AdminGuard, PasswordRecoveryService],
   exports: [AuthGuard, AdminGuard, JwtModule, UsersModule],
 })
 export class AuthModule {}

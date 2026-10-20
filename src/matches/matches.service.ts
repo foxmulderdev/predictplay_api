@@ -11,6 +11,7 @@ import { UpdateMatchDto } from './dto/update-match.dto.js';
 import { UpdateMatchResultDto } from './dto/update-match-result.dto.js';
 import { Match, MatchStatus, toPublicMatch } from './schemas/match.schema.js';
 import { MatchOutcome } from '../common/match-outcome.js';
+import { getRoundLocks } from '../rounds/round-lock.utils.js';
 
 @Injectable()
 export class MatchesService {
@@ -82,16 +83,28 @@ export class MatchesService {
     if (homeTeamId.equals(awayTeamId)) {
       throw new BadRequestException('Los equipos deben ser distintos');
     }
+    if (
+      (!homeTeamId.equals(item.homeTeamId) || !awayTeamId.equals(item.awayTeamId)) &&
+      await this.predictions.hasMatchPredictions(item._id)
+    ) {
+      throw new ConflictException('No se pueden cambiar equipos de un partido con pronósticos vinculados.');
+    }
     await Promise.all([
       this.teams.requireOne(homeTeamId.toString()),
       this.teams.requireOne(awayTeamId.toString()),
       this.seasons.requireTeams(item.seasonId, [homeTeamId, awayTeamId]),
     ]);
+    if (dto.kickoffAt !== undefined && new Date(dto.kickoffAt).getTime() !== item.kickoffAt.getTime()) {
+      const locks = await getRoundLocks(this.items, [item.roundId]);
+      if (locks.get(item.roundId.toString())?.isLocked !== false) {
+        throw new ConflictException('No se puede cambiar la fecha de un partido de una jornada bloqueada.');
+      }
+    }
     const updated = await this.items.findByIdAndUpdate(
       item._id,
       { $set: {
-        homeTeamId,
-        awayTeamId,
+        ...(dto.homeTeamId !== undefined ? { homeTeamId } : {}),
+        ...(dto.awayTeamId !== undefined ? { awayTeamId } : {}),
         ...(dto.kickoffAt !== undefined ? { kickoffAt: new Date(dto.kickoffAt) } : {}),
       } },
       { new: true, runValidators: true },
@@ -101,20 +114,32 @@ export class MatchesService {
   }
 
   async updateStatus(id: string, status: MatchStatus) {
-    const item = await this.requireOne(id);
-    if (
-      status === MatchStatus.Finished &&
-      (item.homeScore == null || item.awayScore == null || !item.result)
-    ) {
-      throw new ConflictException('Registra el resultado antes de finalizar el partido.');
-    }
-    const updated = await this.items.findByIdAndUpdate(
-      item._id,
-      { $set: { status } },
-      { new: true, runValidators: true },
-    ).exec();
-    if (!updated) throw new NotFoundException('Match no encontrado');
-    return toPublicMatch(updated);
+    return this.connection.transaction(async (session) => {
+      const item = await this.items.findById(toObjectId(id)).session(session).exec();
+      if (!item) throw new NotFoundException('Match no encontrado');
+      if (status === MatchStatus.Finished) {
+        if (
+          item.homeScore == null || item.awayScore == null ||
+          !Number.isInteger(item.homeScore) || !Number.isInteger(item.awayScore) ||
+          item.homeScore < 0 || item.awayScore < 0 || !item.result
+        ) {
+          throw new ConflictException('Registra el marcador definitivo mediante la actualización de resultado.');
+        }
+        item.result = item.homeScore > item.awayScore
+          ? MatchOutcome.Home
+          : item.homeScore === item.awayScore ? MatchOutcome.Draw : MatchOutcome.Away;
+      } else {
+        item.result = undefined;
+      }
+      item.status = status;
+      await item.save({ session });
+      if (status === MatchStatus.Finished && item.result) {
+        await this.predictions.evaluateMatch(item._id, item.result, session);
+      } else {
+        await this.predictions.resetMatchEvaluation(item._id, session);
+      }
+      return toPublicMatch(item);
+    });
   }
 
   async requireOne(id: string) {

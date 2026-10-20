@@ -74,6 +74,10 @@ export class PredictionsService {
     return toPublicPrediction(prediction);
   }
 
+  async hasMatchPredictions(matchId: Types.ObjectId) {
+    return Boolean(await this.predictions.exists({ matchId }));
+  }
+
   async evaluateMatch(matchId: Types.ObjectId, result: MatchOutcome, session: ClientSession) {
     await this.predictions.bulkWrite([
       {
@@ -94,7 +98,7 @@ export class PredictionsService {
   async resetMatchEvaluation(matchId: Types.ObjectId, session: ClientSession) {
     await this.predictions.updateMany(
       { matchId },
-      { $set: { points: 0 }, $unset: { isCorrect: 1 } },
+      { $unset: { points: 1, isCorrect: 1 } },
       { session },
     ).exec();
   }

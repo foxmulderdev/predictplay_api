@@ -1,5 +1,10 @@
 import { Type } from 'class-transformer';
-import { IsDefined, IsIn, IsOptional, IsString, IsUrl, Matches, MaxLength, ValidateNested } from 'class-validator';
+import { IsBoolean, IsDefined, IsIn, IsOptional, IsString, IsUrl, Matches, MaxLength, ValidateNested } from 'class-validator';
+
+export class UpdatePushPreferenceDto {
+  @IsBoolean()
+  pushNotificationsEnabled: boolean;
+}
 
 class PushKeysDto {
   @IsString()

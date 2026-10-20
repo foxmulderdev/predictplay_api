@@ -13,11 +13,13 @@ import { PushDelivery, PushDeliverySchema } from './schemas/push-delivery.schema
 import { PushController } from './push.controller.js';
 import { PushCronGuard } from './push-cron.guard.js';
 import { PushService } from './push.service.js';
+import { User, UserSchema } from '../users/schemas/user.schema.js';
 
 @Module({
   imports: [
     AuthModule,
     MongooseModule.forFeature([
+      { name: User.name, schema: UserSchema },
       { name: PushSubscription.name, schema: PushSubscriptionSchema },
       { name: PushDelivery.name, schema: PushDeliverySchema },
       { name: Pool.name, schema: PoolSchema },

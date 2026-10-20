@@ -33,7 +33,18 @@ Las claves VAPID se generan una vez mediante `web-push.generateVAPIDKeys()`. La 
 }
 ```
 
-Responde `{ "registered": true }`. No recibe userId. Admite varios endpoints por usuario. Un endpoint no se reasigna a otro usuario: se debe eliminar desde la cuenta anterior antes de registrarlo en otra. Enviar endpoint, keys y platform, no el objeto completo con expirationTime. platform admite android/desktop/ios; ios se rechaza, y omitirlo conserva compatibilidad pero guarda unknown. Solo android/desktop son elegibles para envíos manuales o diarios. Los registros históricos sin plataforma deben volver a registrarse desde un cliente actualizado (desactivar/activar en Perfil); no se infiere macOS/iOS por el proveedor Apple.
+Responde `{ "registered": true }`. No recibe userId. Admite varios endpoints por usuario. Reasigna un endpoint al usuario autenticado únicamente si presenta las mismas claves p256dh y auth existentes; compara atómicamente el propietario y cifrado anteriores y vuelve a cifrar para el nuevo propietario. El índice único endpointHash evita duplicados. Enviar endpoint, keys y platform, no el objeto completo con expirationTime. platform admite android/desktop/ios; ios se rechaza. Omitir platform conserva la existente y usa unknown en registros nuevos. Solo android/desktop son elegibles para envíos manuales o diarios.
+
+## Preferencia persistente
+
+- `GET /api/push/preferences`: autenticado; devuelve `{ "pushNotificationsEnabled": false }`.
+- `PATCH /api/push/preferences`: autenticado; recibe y devuelve `{ "pushNotificationsEnabled": true }` o false. Ambos usan `Cache-Control: no-store` y exclusivamente el usuario autenticado.
+- Default false, también para usuarios históricos sin campo: requieren activación explícita. No se migran datos automáticamente.
+- Registrar o eliminar un dispositivo no modifica la preferencia. Desactivarla conserva dispositivos pero detiene nuevos envíos de pruebas y recordatorios; los listados de destinatarios también la respetan.
+- Logout conserva la preferencia. El cliente puede desvincular solo ese dispositivo mediante DELETE antes de cerrar sesión.
+- Al iniciar sesión, consultar la preferencia y registrar nuevamente la suscripción del navegador mediante POST. Al cambiar de cuenta, registrar con la nueva sesión para desvincular al propietario anterior, incluso si la nueva preferencia está desactivada. POST no activa la preferencia: la activación explícita utiliza PATCH y persiste entre sesiones.
+- El backend no detecta por sí solo cambios de cuenta en un navegador; el cliente debe registrar o desvincular el endpoint. Se revalidan propietario y preferencia antes del envío. Un mensaje ya aceptado por el proveedor no puede retirarse: el cliente debe descartar mensajes pendientes de una sesión anterior al cambiar de usuario.
+- Si autoIndex está deshabilitado en MongoDB, debe existir el índice único endpointHash antes de registrar dispositivos concurrentemente.
 
 ## Pruebas individuales
 

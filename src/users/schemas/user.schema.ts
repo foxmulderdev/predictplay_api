@@ -15,6 +15,9 @@ export class User {
   @Prop({ type: String, enum: UserRole, required: true, default: UserRole.User })
   role: UserRole;
 
+  @Prop({ type: Boolean, default: false })
+  pushNotificationsEnabled: boolean;
+
   @Prop({
     type: String,
     required: function (this: User) { return !this.googleId; },

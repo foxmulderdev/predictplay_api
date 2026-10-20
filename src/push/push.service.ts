@@ -14,6 +14,7 @@ import { PushSubscription } from './schemas/push-subscription.schema.js';
 import { PushDelivery } from './schemas/push-delivery.schema.js';
 import { GroupMember, GroupRole } from '../groups/schemas/group-member.schema.js';
 import { UserRole } from '../users/user-role.enum.js';
+import { User } from '../users/schemas/user.schema.js';
 
 type SubscriptionData = { endpoint: string; keys: { p256dh: string; auth: string } };
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -25,6 +26,7 @@ export class PushService {
 
   constructor(
     private readonly config: ConfigService,
+    @InjectModel(User.name) private readonly users: Model<User>,
     @InjectModel(PushSubscription.name) private readonly subscriptions: Model<PushSubscription>,
     @InjectModel(PushDelivery.name) private readonly deliveries: Model<PushDelivery>,
     @InjectModel(Pool.name) private readonly pools: Model<Pool>,
@@ -35,6 +37,24 @@ export class PushService {
     @InjectModel(Round.name) private readonly rounds: Model<Round>,
     @InjectModel(GroupMember.name) private readonly groupMembers: Model<GroupMember>,
   ) {}
+
+  async getPreference(userId: string) {
+    const user = await this.users.findById(userId).select('pushNotificationsEnabled').exec();
+    if (!user) throw new NotFoundException('Usuario no encontrado');
+    return { pushNotificationsEnabled: user.pushNotificationsEnabled === true };
+  }
+
+  async updatePreference(userId: string, pushNotificationsEnabled: boolean) {
+    const user = await this.users.findByIdAndUpdate(userId, { $set: { pushNotificationsEnabled } }, {
+      new: true, runValidators: true,
+    }).select('pushNotificationsEnabled').exec();
+    if (!user) throw new NotFoundException('Usuario no encontrado');
+    return { pushNotificationsEnabled: user.pushNotificationsEnabled === true };
+  }
+
+  private async isEnabled(userId: Types.ObjectId) {
+    return Boolean(await this.users.exists({ _id: userId, pushNotificationsEnabled: true }));
+  }
 
   async register(userId: string, dto: RegisterPushSubscriptionDto) {
     if (dto.platform === 'ios') throw new ForbiddenException('Web Push no está disponible en iOS');
@@ -56,13 +76,28 @@ export class PushService {
     );
     await this.subscriptions.init();
     try {
-      await this.subscriptions.updateOne(filter, { $set: { encryptedSubscription, platform: dto.platform ?? 'unknown' } }, {
+      await this.subscriptions.updateOne(filter, { $set: {
+        encryptedSubscription, ...(dto.platform !== undefined ? { platform: dto.platform } : {}),
+      } }, {
         upsert: true, runValidators: true,
       }).exec();
     } catch (error: unknown) {
       if (!this.isDuplicate(error)) throw error;
-      // A concurrent registration by the same user is idempotent; another user's endpoint is never reassigned.
-      const result = await this.subscriptions.updateOne(filter, { $set: { encryptedSubscription, platform: dto.platform ?? 'unknown' } }).exec();
+      const existing = await this.subscriptions.findOne({ endpointHash }).select('+encryptedSubscription').exec();
+      if (!existing) throw new ConflictException('Vuelve a registrar la suscripción');
+      if (!existing.userId.equals(filter.userId)) {
+        // Require possession of both existing browser keys, not merely knowledge of the endpoint.
+        const previous = this.decrypt(existing.encryptedSubscription, `${existing.userId.toString()}:${endpointHash}`);
+        if (!Buffer.from(previous.keys.auth, 'base64url').equals(Buffer.from(dto.keys.auth, 'base64url')) ||
+          !Buffer.from(previous.keys.p256dh, 'base64url').equals(Buffer.from(dto.keys.p256dh, 'base64url'))) {
+          throw new ConflictException('La suscripción ya está registrada');
+        }
+      }
+      const result = await this.subscriptions.updateOne({
+        _id: existing._id, userId: existing.userId, encryptedSubscription: existing.encryptedSubscription,
+      }, { $set: { userId: filter.userId, encryptedSubscription, platform: dto.platform ?? existing.platform } }, {
+        runValidators: true,
+      }).exec();
       if (!result.matchedCount) throw new ConflictException('La suscripción ya está registrada');
     }
     return { registered: true };
@@ -100,6 +135,7 @@ export class PushService {
     ]).cursor();
     try {
       for await (const { _id: userId } of users) {
+        if (!await this.isEnabled(userId)) continue;
         const memberships = this.members.find({ userId }).select('poolId').cursor();
         try {
           for await (const membership of memberships) {
@@ -129,7 +165,9 @@ export class PushService {
                       // Recheck participation, enabled round, pool status and predictions immediately before each send.
                       const pending = current ? await this.pending(userId, poolId, roundId) : null;
                       const ttl = pending ? Math.min(3600, Math.floor((pending.kickoffAt.getTime() - Date.now()) / 1000)) : 0;
-                      if (!pending || ttl <= 0) {
+                      if (!pending || ttl <= 0 || !await this.isEnabled(userId) || !await this.subscriptions.exists({
+                        _id: device._id, userId, encryptedSubscription: device.encryptedSubscription,
+                      })) {
                         outcome = 'skipped';
                       } else {
                         await webPush.sendNotification(subscription, JSON.stringify({
@@ -186,12 +224,14 @@ export class PushService {
     const poolUsers = await this.members.distinct('userId', { poolId: pool._id });
     const groupUsers = await this.groupMembers.distinct('userId', { groupId: pool.groupId, userId: { $in: poolUsers } });
     const users = await this.subscriptions.distinct('userId', { userId: { $in: groupUsers }, platform: { $in: PUSH_PLATFORMS } });
-    return { userIds: users.map(userId => userId.toString()) };
+    const enabled = await this.users.find({ _id: { $in: users }, pushNotificationsEnabled: true }).select('_id').lean().exec();
+    return { userIds: enabled.map(user => user._id.toString()) };
   }
 
   async groupMemberPushState(groupId: string, userIds: Types.ObjectId[]) {
+    const enabled = await this.users.find({ _id: { $in: userIds }, pushNotificationsEnabled: true }).select('_id').lean().exec();
     const subscribed: Types.ObjectId[] = await this.subscriptions.distinct('userId', {
-      userId: { $in: userIds }, platform: { $in: PUSH_PLATFORMS },
+      userId: { $in: enabled.map(user => user._id) }, platform: { $in: PUSH_PLATFORMS },
     });
     const pools = await this.pools.find({ groupId: new Types.ObjectId(groupId) }).select('_id').lean().exec();
     const poolIds: Types.ObjectId[] = pools.map(pool => pool._id);
@@ -213,7 +253,7 @@ export class PushService {
     if (!await this.members.exists({ poolId: pool._id, userId })
       || !await this.groupMembers.exists({ groupId: pool.groupId, userId })) throw new NotFoundException('Participante no encontrado');
     const devices = await this.subscriptions.find({ userId, platform: { $in: PUSH_PLATFORMS } }).select('+encryptedSubscription').exec();
-    if (!devices.length) throw new NotFoundException('El participante no tiene notificaciones activas');
+    if (!devices.length || !await this.isEnabled(userId)) throw new NotFoundException('El participante no tiene notificaciones activas');
     const { default: webPush } = await import('web-push');
     const vapidDetails = {
       subject: this.config.get<string>('VAPID_SUBJECT') ?? '',
@@ -249,7 +289,7 @@ export class PushService {
         operation = 'subscription.validateEndpoint';
         this.validEndpoint(subscription.endpoint);
         operation = 'subscription.exists';
-        if (!await this.subscriptions.exists(filter)) continue;
+        if (!await this.isEnabled(userId) || !await this.subscriptions.exists(filter)) continue;
         operation = 'webPush.sendNotification';
         await webPush.sendNotification(subscription, JSON.stringify({
           title: 'PredictPlay', body: 'Esta es una notificación de prueba.',

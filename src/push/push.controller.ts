@@ -1,13 +1,27 @@
-import { Body, Controller, Delete, ForbiddenException, Get, HttpCode, Param, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, ForbiddenException, Get, Header, HttpCode, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '../auth/guards/auth.guard.js';
 import type { AuthenticatedRequest } from '../auth/guards/auth.guard.js';
-import { DeletePushSubscriptionDto, RegisterPushSubscriptionDto } from './dto/push-subscription.dto.js';
+import { DeletePushSubscriptionDto, RegisterPushSubscriptionDto, UpdatePushPreferenceDto } from './dto/push-subscription.dto.js';
 import { PushCronGuard } from './push-cron.guard.js';
 import { PushService } from './push.service.js';
 
 @Controller()
 export class PushController {
   constructor(private readonly push: PushService) {}
+
+  @Get('push/preferences')
+  @Header('Cache-Control', 'no-store')
+  @UseGuards(AuthGuard)
+  preference(@Req() request: AuthenticatedRequest) {
+    return this.push.getPreference(request.user.id);
+  }
+
+  @Patch('push/preferences')
+  @Header('Cache-Control', 'no-store')
+  @UseGuards(AuthGuard)
+  updatePreference(@Req() request: AuthenticatedRequest, @Body() dto: UpdatePushPreferenceDto) {
+    return this.push.updatePreference(request.user.id, dto.pushNotificationsEnabled);
+  }
 
   @Get('pools/:poolId/push/participants')
   @UseGuards(AuthGuard)

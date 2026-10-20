@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, ForbiddenException, Get, Header, HttpCode, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, HttpCode, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '../auth/guards/auth.guard.js';
 import type { AuthenticatedRequest } from '../auth/guards/auth.guard.js';
 import { DeletePushSubscriptionDto, RegisterPushSubscriptionDto, UpdatePushPreferenceDto } from './dto/push-subscription.dto.js';
@@ -40,10 +40,6 @@ export class PushController {
   @HttpCode(200)
   @UseGuards(AuthGuard)
   register(@Req() request: AuthenticatedRequest, @Body() dto: RegisterPushSubscriptionDto) {
-    // iPadOS desktop-mode UAs require the client's touch-capability detection.
-    if (/iPhone|iPad|iPod/i.test(request.headers['user-agent'] ?? '')) {
-      throw new ForbiddenException('Web Push no está disponible en iOS');
-    }
     return this.push.register(request.user.id, dto);
   }
 

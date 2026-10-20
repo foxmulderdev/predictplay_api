@@ -33,7 +33,7 @@ Las claves VAPID se generan una vez mediante `web-push.generateVAPIDKeys()`. La 
 }
 ```
 
-Responde `{ "registered": true }`. No recibe userId. Admite varios endpoints por usuario. Reasigna un endpoint al usuario autenticado únicamente si presenta las mismas claves p256dh y auth existentes; compara atómicamente el propietario y cifrado anteriores y vuelve a cifrar para el nuevo propietario. El índice único endpointHash evita duplicados. Enviar endpoint, keys y platform, no el objeto completo con expirationTime. platform admite android/desktop/ios; ios se rechaza. Omitir platform conserva la existente y usa unknown en registros nuevos. Solo android/desktop son elegibles para envíos manuales o diarios.
+Responde `{ "registered": true }`. No recibe userId. Admite varios endpoints por usuario. Reasigna un endpoint al usuario autenticado únicamente si presenta las mismas claves p256dh y auth existentes; compara atómicamente el propietario y cifrado anteriores y vuelve a cifrar para el nuevo propietario. El índice único endpointHash evita duplicados. Enviar endpoint, keys y platform, no el objeto completo con expirationTime. platform admite android/desktop/ios; iOS está habilitado. Omitir platform conserva la existente y usa unknown en registros nuevos. android/desktop/ios son elegibles para envíos manuales o diarios.
 
 ## Preferencia persistente
 
@@ -70,7 +70,7 @@ No recibe IDs ni filtros desde el cliente. Es un endpoint de ejecución interna,
 
 Se recorre exclusivamente a usuarios con suscripciones y sus PoolMembers/PoolRounds habilitadas. Se excluyen Pools finalizadas y jornadas no programadas, con startDate alcanzado o con algún partido no cancelado cuyo kickoffAt ya pasó o cuyo estado es in_progress/finished. Solo se consideran partidos scheduled/postponed. Basta un partido sin Prediction del usuario en esa Pool para recordar; si todos tienen Prediction se omite. Antes de cada envío se comprueba de nuevo suscripción, participación, Pool, PoolRound, Round y predicciones. No se modifica PredictionsService.
 
-iOS está excluido en el frontend, incluyendo iPadOS con identificación de macOS. Al abrir la app se revoca cualquier suscripción anterior del dispositivo y se solicita su eliminación si pertenece al usuario autenticado. El POST también rechaza User-Agent con iPhone/iPad/iPod. Los registros históricos no guardan plataforma: los endpoints Apple no distinguen iOS de Safari macOS. No es posible purgar selectivamente dispositivos iOS que no vuelvan a abrir la app con los datos actuales; no se eliminan suscripciones de macOS por inferencia.
+El backend admite iOS sin excluir User-Agent de iPhone/iPad/iPod. Apple utiliza subdominios de push.apple.com validados mediante etiquetas DNS completas y una expresión anclada; no se aceptan sufijos añadidos ni dominios parecidos. Se exige HTTPS con puerto estándar 443, sin credenciales ni fragmentos. Se conserva VAPID, la preferencia del usuario y la asociación segura de dispositivos. Este cambio no modifica el frontend; cualquier exclusión de iOS allí debe retirarse por separado.
 
 ## Ventanas, concurrencia y reintentos
 

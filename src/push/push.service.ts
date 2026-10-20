@@ -18,7 +18,7 @@ import { User } from '../users/schemas/user.schema.js';
 
 type SubscriptionData = { endpoint: string; keys: { p256dh: string; auth: string } };
 const DAY_MS = 24 * 60 * 60 * 1000;
-const PUSH_PLATFORMS = ['android', 'desktop'];
+const PUSH_PLATFORMS = ['android', 'desktop', 'ios'];
 
 @Injectable()
 export class PushService {
@@ -57,7 +57,6 @@ export class PushService {
   }
 
   async register(userId: string, dto: RegisterPushSubscriptionDto) {
-    if (dto.platform === 'ios') throw new ForbiddenException('Web Push no está disponible en iOS');
     const endpoint = this.validEndpoint(dto.endpoint);
     try {
       const publicKey = Buffer.from(dto.keys.p256dh, 'base64url');
@@ -416,8 +415,7 @@ export class PushService {
     const allowed = url.hostname === 'fcm.googleapis.com' ||
       (url.hostname === 'jmt17.google.com' && url.pathname.startsWith('/fcm/')) ||
       url.hostname === 'updates.push.services.mozilla.com' ||
-      url.hostname.endsWith('.push.services.mozilla.com') ||
-      url.hostname.endsWith('.notify.windows.com') || url.hostname.endsWith('.push.apple.com');
+      /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:push\.services\.mozilla\.com|notify\.windows\.com|push\.apple\.com)$/.test(url.hostname);
     if (url.protocol !== 'https:' || url.port || url.username || url.password || url.hash || !allowed) {
       throw new BadRequestException('Endpoint de proveedor Web Push no permitido');
     }

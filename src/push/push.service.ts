@@ -18,7 +18,7 @@ import { User } from '../users/schemas/user.schema.js';
 
 type SubscriptionData = { endpoint: string; keys: { p256dh: string; auth: string } };
 const DAY_MS = 24 * 60 * 60 * 1000;
-const PUSH_PLATFORMS = ['android', 'desktop', 'ios'];
+export const PUSH_PLATFORMS = ['android', 'desktop', 'ios'];
 
 @Injectable()
 export class PushService {
@@ -303,6 +303,34 @@ export class PushService {
     }
     if (!accepted) throw new ServiceUnavailableException('No se pudo enviar la notificación');
     return { accepted, attempted };
+  }
+
+  async sendCustomDevice(target: {
+    subscriptionId: Types.ObjectId; userId: Types.ObjectId; endpointHash: string; version: string;
+  }, payload: { title: string; body: string; tag: string; data: Record<string, string> },
+  stillAuthorized: () => Promise<boolean>): Promise<'accepted' | 'failed' | 'skipped'> {
+    const device = await this.subscriptions.findOne({ _id: target.subscriptionId, userId: target.userId,
+      endpointHash: target.endpointHash, platform: { $in: PUSH_PLATFORMS } }).select('+encryptedSubscription').exec();
+    if (!device || createHash('sha256').update(device.encryptedSubscription).digest('hex') !== target.version) return 'skipped';
+    const filter = { _id: device._id, userId: target.userId, encryptedSubscription: device.encryptedSubscription };
+    try {
+      const subscription = this.decrypt(device.encryptedSubscription, `${target.userId}:${device.endpointHash}`);
+      this.validEndpoint(subscription.endpoint);
+      const { default: webPush } = await import('web-push');
+      const vapidDetails = {
+        subject: this.config.get<string>('VAPID_SUBJECT') ?? '',
+        publicKey: this.config.get<string>('VAPID_PUBLIC_KEY') ?? '',
+        privateKey: this.config.get<string>('VAPID_PRIVATE_KEY') ?? '',
+      };
+      if (!await stillAuthorized() || !await this.isEnabled(target.userId) || !await this.subscriptions.exists(filter)) return 'skipped';
+      await webPush.sendNotification(subscription, JSON.stringify(payload), { vapidDetails, TTL: 60, timeout: 5000 });
+      return 'accepted';
+    } catch (error: unknown) {
+      const status = error && typeof error === 'object' && 'statusCode' in error ? error.statusCode : undefined;
+      if (status === 404 || status === 410) await this.subscriptions.deleteOne(filter).exec();
+      this.logger.warn(`custom-push send failed status=${typeof status === 'number' ? status : 'unknown'}`);
+      return 'failed';
+    }
   }
 
   private logVapidDiagnostics({ subject, publicKey, privateKey }: {

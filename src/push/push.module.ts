@@ -14,12 +14,19 @@ import { PushController } from './push.controller.js';
 import { PushCronGuard } from './push-cron.guard.js';
 import { PushService } from './push.service.js';
 import { User, UserSchema } from '../users/schemas/user.schema.js';
+import { Group, GroupSchema } from '../groups/schemas/group.schema.js';
+import { CustomPush, CustomPushSchema, CustomPushLimit, CustomPushLimitSchema } from './schemas/custom-push.schema.js';
+import { CustomPushService } from './custom-push.service.js';
+import { CustomPushController } from './custom-push.controller.js';
 
 @Module({
   imports: [
     AuthModule,
     MongooseModule.forFeature([
       { name: User.name, schema: UserSchema },
+      { name: Group.name, schema: GroupSchema },
+      { name: CustomPush.name, schema: CustomPushSchema },
+      { name: CustomPushLimit.name, schema: CustomPushLimitSchema },
       { name: PushSubscription.name, schema: PushSubscriptionSchema },
       { name: PushDelivery.name, schema: PushDeliverySchema },
       { name: Pool.name, schema: PoolSchema },
@@ -31,8 +38,8 @@ import { User, UserSchema } from '../users/schemas/user.schema.js';
       { name: GroupMember.name, schema: GroupMemberSchema },
     ]),
   ],
-  controllers: [PushController],
-  providers: [PushService, PushCronGuard],
+  controllers: [PushController, CustomPushController],
+  providers: [PushService, PushCronGuard, CustomPushService],
   exports: [PushService],
 })
 export class PushModule {}

@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, HttpException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, HttpException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { type Connection, type HydratedDocument, Model, type PipelineStage, Types } from 'mongoose';
@@ -12,11 +12,13 @@ import { UserRole } from '../users/user-role.enum.js';
 import { toObjectId } from '../common/catalog.utils.js';
 import { PushService, PUSH_PLATFORMS } from './push.service.js';
 import { PushSubscription } from './schemas/push-subscription.schema.js';
-import { CustomPush, CustomPushLimit, type CustomPushTarget } from './schemas/custom-push.schema.js';
+import { CustomPush, type CustomPushTarget } from './schemas/custom-push.schema.js';
 import { CustomPushRecipientsDto, CustomPushScopeDto, SendCustomPushDto } from './dto/custom-push.dto.js';
 
 @Injectable()
 export class CustomPushService {
+  private readonly logger = new Logger(CustomPushService.name);
+
   constructor(
     private readonly config: ConfigService,
     private readonly push: PushService,
@@ -28,8 +30,12 @@ export class CustomPushService {
     @InjectModel(PoolMember.name) private readonly poolMembers: Model<PoolMember>,
     @InjectModel(PushSubscription.name) private readonly subscriptions: Model<PushSubscription>,
     @InjectModel(CustomPush.name) private readonly messages: Model<CustomPush>,
-    @InjectModel(CustomPushLimit.name) private readonly limits: Model<CustomPushLimit>,
   ) {}
+
+  private diagnostic(message: string, details: Record<string, string | number>): void {
+    if (this.config.get<string>('PUSH_DIAGNOSTICS_ENABLED') !== 'true') return;
+    this.logger.debug(`${message} ${Object.entries(details).map(([key, value]) => `${key}=${value}`).join(' ')}`);
+  }
 
   private async authorize(actorId: Types.ObjectId, scope: string, scopeId: string) {
     const user = await this.users.findById(actorId).select('role').exec();
@@ -136,6 +142,7 @@ export class CustomPushService {
     const scopeId = dto.scopeId.toLowerCase();
     const senderRole = await this.authorize(actorId, dto.scope, scopeId);
     const selected = dto.userIds ? [...new Set(dto.userIds.map((id) => toObjectId(id).toString()))].sort() : undefined;
+    this.diagnostic('custom-push received', { scope: dto.scope, selectedUsers: selected?.length ?? 0 });
     const destination = dto.scope === 'pool' ? `/#/pools/${scopeId}`
       : dto.destination ?? (dto.scope === 'group' ? `/#/groups/${scopeId}` : '/#/home');
     if (dto.confirm !== true || !dto.title.trim() || !dto.body.trim()) throw new BadRequestException('Confirma el envío y proporciona contenido');
@@ -143,7 +150,7 @@ export class CustomPushService {
       dto.scope, scopeId, dto.title, dto.body, destination, ...(selected ? [selected] : []),
     ])).digest('hex');
     const key = { actorId, idempotencyKey: dto.idempotencyKey.toLowerCase() };
-    await Promise.all([this.messages.init(), this.limits.init()]);
+    await this.messages.init();
     let message = await this.messages.findOne(key).exec();
     if (!message) {
       if (selected) await this.validateSelection(actorId, dto.scope, scopeId, selected);
@@ -157,18 +164,8 @@ export class CustomPushService {
       }
       const targets: CustomPushTarget[] = devices.map((d) => ({ subscriptionId: d._id, userId: d.userId,
         endpointHash: d.endpointHash, version: createHash('sha256').update(d.encryptedSubscription).digest('hex') }));
-      const now = new Date();
       try {
         message = await this.connection.transaction(async (session) => {
-          for (const [id, delay] of [
-            [`actor:${actor}`, 60_000],
-            [`scope:${dto.scope}:${dto.scope === 'self' ? actor : scopeId}`, dto.scope === 'global' ? 3_600_000 : dto.scope === 'self' ? 60_000 : 600_000],
-          ] as const) {
-            await this.limits.findOneAndUpdate({ _id: id, nextAt: { $lte: now } },
-              { $set: { nextAt: new Date(now.getTime() + delay) } }, { upsert: true, session });
-          }
-          await this.limits.findOneAndUpdate({ _id: `day:${now.toISOString().slice(0, 10)}:${actor}`, count: { $lt: 20 } },
-            { $inc: { count: 1 }, $setOnInsert: { nextAt: now } }, { upsert: true, session });
           const [created] = await this.messages.create([{ ...key, requestHash, senderRole, scope: dto.scope, scopeId,
             title: dto.title, body: dto.body, destination, targets,
             eligibleUsers: new Set(targets.map((t) => t.userId.toString())).size, devices: targets.length }], { session });
@@ -177,13 +174,14 @@ export class CustomPushService {
       } catch (error: unknown) {
         if (!(error && typeof error === 'object' && 'code' in error && error.code === 11000)) throw error;
         message = await this.messages.findOne(key).exec();
-        if (!message) throw new HttpException('Límite de notificaciones alcanzado', 429);
+        if (!message) throw error;
       }
     }
     if (message.requestHash !== requestHash) throw new ConflictException('La clave de idempotencia ya se utilizó con otro contenido');
     if (message.senderRole !== senderRole) throw new ForbiddenException('Los permisos del remitente cambiaron');
     if (message.status === 'complete') return this.summary(message);
     if (selected) await this.validateSelection(actorId, dto.scope, scopeId, selected);
+    this.diagnostic('custom-push eligible', { eligibleUsers: message.eligibleUsers, devices: message.devices, claimed: message.claimed });
     const owner = randomUUID();
     const locked = await this.messages.findOneAndUpdate({ _id: message._id, $or: [
       { leaseUntil: { $lte: new Date() } }, { leaseUntil: { $exists: false } },
@@ -198,10 +196,12 @@ export class CustomPushService {
         { $inc: { claimed: 1 } }, { new: false }).exec();
         if (!claim) break;
         const target = locked.targets[claim.claimed];
+        this.diagnostic('custom-push attempt', { target: claim.claimed + 1, devices: locked.devices });
         const outcome = await this.push.sendCustomDevice(target, {
           title: `${senderRole === 'admin' ? 'Administración' : 'Owner'} · ${locked.title}`, body: locked.body,
           tag: `custom-${locked.id}`, data: { type: 'custom', url: locked.destination, senderRole,
-            scope: locked.scope, scopeId: locked.scopeId, notificationId: locked.id },
+            scope: locked.scope, scopeId: locked.scopeId, notificationId: locked.id,
+            diagnostics: this.config.get<string>('PUSH_DIAGNOSTICS_ENABLED') === 'true' ? 'true' : 'false' },
         }, async () => {
           const currentRole = await this.authorize(actorId, locked.scope, locked.scopeId);
           if (currentRole !== senderRole || !await this.messages.exists({ _id: locked._id, leaseOwner: owner, leaseUntil: { $gt: new Date() } })) return false;
@@ -210,11 +210,15 @@ export class CustomPushService {
           return locked.scope === 'global' || target.userId.equals(actorId);
         });
         await this.messages.updateOne({ _id: locked._id }, { $inc: { [outcome]: 1 } });
+        this.diagnostic('custom-push provider response', { target: claim.claimed + 1, outcome });
       }
       await this.messages.updateOne({ _id: locked._id, leaseOwner: owner, claimed: locked.devices }, { $set: { status: 'complete' } });
     } finally {
       await this.messages.updateOne({ _id: locked._id, leaseOwner: owner }, { $unset: { leaseOwner: 1, leaseUntil: 1 } });
     }
-    return this.summary(await this.messages.findById(locked._id).orFail().exec());
+    const summary = this.summary(await this.messages.findById(locked._id).orFail().exec());
+    this.diagnostic('custom-push batch complete', { attempted: summary.attempted, accepted: summary.accepted,
+      failed: summary.failed, skipped: summary.skipped, remaining: summary.remaining });
+    return summary;
   }
 }

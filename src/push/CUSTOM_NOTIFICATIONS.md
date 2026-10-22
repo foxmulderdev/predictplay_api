@@ -112,14 +112,10 @@ del cliente prevista en el soporte push existente.
 
 ## Antispam y auditoría
 
-- Un mensaje nuevo cada 60 segundos por remitente, incluidas pruebas.
-- Uno cada 10 minutos por grupo o quiniela, compartido entre remitentes.
-- Global: uno por hora; pruebas: una por minuto por usuario.
-- Máximo 20 campañas nuevas por remitente y día UTC.
 - Máximo 5000 dispositivos por campaña; exceso: 413, sin envío parcial.
-- Límite alcanzado: 429. Los lotes del mismo UUID no consumen una campaña nueva.
+- No hay límites de frecuencia ni cantidad para campañas personalizadas. Los lotes del mismo UUID no consumen una campaña nueva.
 
-La campaña y las reservas de frecuencia se crean en una transacción de Atlas.
+La campaña se crea en una transacción de Atlas.
 Colecciones nuevas: `custompushes` (auditoría y snapshot interno, sin claves de
 suscripción) y `custompushlimits` (límites). La auditoría conserva remitente/rol,
 contenido, ámbito, fechas, cantidades y resultado. No tiene TTL para no reabrir

@@ -328,9 +328,20 @@ export class PushService {
     } catch (error: unknown) {
       const status = error && typeof error === 'object' && 'statusCode' in error ? error.statusCode : undefined;
       if (status === 404 || status === 410) await this.subscriptions.deleteOne(filter).exec();
-      this.logger.warn(`custom-push send failed status=${typeof status === 'number' ? status : 'unknown'}`);
+      if (this.config.get<string>('PUSH_DIAGNOSTICS_ENABLED') === 'true') {
+        this.logger.warn(`custom-push send failed status=${typeof status === 'number' ? status : 'unknown'} reason=${this.pushFailureReason(status)}`);
+      }
       return 'failed';
     }
+  }
+
+  private pushFailureReason(status: unknown): string {
+    if (status === 404 || status === 410) return 'subscription-expired';
+    if (status === 400 || status === 413) return 'provider-request-rejected';
+    if (status === 401 || status === 403) return 'provider-auth-rejected';
+    if (status === 429) return 'provider-throttled';
+    if (typeof status === 'number' && status >= 500) return 'provider-unavailable';
+    return 'transport-or-unknown';
   }
 
   private logVapidDiagnostics({ subject, publicKey, privateKey }: {

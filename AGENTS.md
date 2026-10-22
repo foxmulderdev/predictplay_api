@@ -1,5 +1,7 @@
 # AGENTS.md — Tino
 
+> Antes de investigar una funcionalidad, consulta [docs/code-map/INDEX.md](docs/code-map/INDEX.md), lee únicamente los documentos relevantes y confirma las rutas con el código actual.
+
 ## 1. Project
 
 Tino is a sports prediction / quiniela application.

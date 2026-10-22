@@ -56,13 +56,20 @@ export class HomeService {
   }).sort((a, b) => b.completedAt - a.completedAt
    || a.pool._id.toString().localeCompare(b.pool._id.toString())
    || a.round._id.toString().localeCompare(b.round._id.toString()))[0];
-  const champion = latest
-   ? (await this.poolStandings.roundStandings(userId, latest.pool._id.toString(), latest.round._id.toString()))[0]
-   : undefined;
+  const standings = latest
+   ? await this.poolStandings.roundStandings(userId, latest.pool._id.toString(), latest.round._id.toString())
+   : [];
+  const champion = standings[0];
+  const champions = champion
+   ? standings
+    .filter(row => row.points === champion.points && row.correctPredictions === champion.correctPredictions)
+    .map(({ name, correctPredictions, points }) => ({ name, correctPredictions, points }))
+   : [];
   const lastChampion = latest && champion ? {
    poolId: latest.pool._id.toString(), poolName: latest.pool.name,
    roundId: latest.round._id.toString(), roundNumber: latest.round.number,
    championName: champion.name, correctPredictions: champion.correctPredictions, points: champion.points,
+   champions,
   } : null;
   const gm=new Map(groups.map(g=>[g._id.toString(),g])), rm=new Map(rounds.map(r=>[r._id.toString(),r])), mm=new Map<string,any[]>(), lm=new Map<string,any[]>(), pm=new Map(preds.map(p=>[`${p.poolId}:${p.matchId}:${p.userId}`,p]));
   for(const m of matches){const k=m.roundId.toString();mm.set(k,[...(mm.get(k)??[]),m]);} for(const l of links){const k=l.poolId.toString();lm.set(k,[...(lm.get(k)??[]),l]);}

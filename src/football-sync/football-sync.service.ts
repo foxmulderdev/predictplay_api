@@ -111,7 +111,8 @@ export class FootballSyncService {
         if (!fixture) { summary.ignored++; continue; }
         summary.providerMatchedFixtures++;
         summary.providerStatusCounts[fixture.status] = (summary.providerStatusCounts[fixture.status] ?? 0) + 1;
-        if (this.isFinalStatus(fixture.status) && (fixture.homeScore === null || fixture.awayScore === null)) {
+        if (this.isLiveStatus(fixture.status) ||
+          (this.isFinalStatus(fixture.status) && (fixture.homeScore === null || fixture.awayScore === null))) {
           try {
             const detail = await this.goal.fixture(fixture.id);
             summary.queried++;
@@ -271,7 +272,7 @@ export class FootballSyncService {
       if (fixture.homeScore === null || fixture.awayScore === null) return null;
       return { status: MatchStatus.Finished, homeScore: fixture.homeScore, awayScore: fixture.awayScore };
     }
-    if (['LIVE', 'IN_PLAY', 'IN_PROGRESS', 'FIRST_HALF', 'HALF_TIME', 'SECOND_HALF', 'EXTRA_TIME', 'PENALTIES'].includes(status)) {
+    if (this.isLiveStatus(status)) {
       return { status: MatchStatus.InProgress, homeScore: fixture.homeScore ?? 0, awayScore: fixture.awayScore ?? 0 };
     }
     return null;
@@ -279,6 +280,11 @@ export class FootballSyncService {
 
   private isFinalStatus(status: string) {
     return ['FINISHED', 'FT', 'AET', 'PEN', 'AFTER_ET', 'AFTER_PEN'].includes(status.trim().toUpperCase());
+  }
+
+  private isLiveStatus(status: string) {
+    return ['LIVE', 'IN_PLAY', 'IN_PROGRESS', 'FIRST_HALF', 'HALF_TIME', 'SECOND_HALF', 'EXTRA_TIME', 'PENALTIES']
+      .includes(status.trim().toUpperCase());
   }
 
   private async acquire(owner: string, now: Date) {

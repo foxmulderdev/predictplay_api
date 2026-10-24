@@ -89,6 +89,7 @@ export class AuthController {
 
   @Get('me')
   @UseGuards(AuthGuard)
+  @Header('Cache-Control', 'no-store')
   me(@Req() request: AuthenticatedRequest) {
     return request.user;
   }

@@ -18,13 +18,13 @@ El cliente debe enviar `credentials: "include"` (Angular: `withCredentials: true
 
 ## Cookies y CSRF
 
-- `tino_refresh`: HttpOnly, Path=/api/auth, Expires=fecha absoluta de la sesión.
-- `tino_session`: access JWT de compatibilidad, HttpOnly, Path=/, expiración del access.
-- Producción: Secure y SameSite=None para los sitios HTTPS distintos configurados. Desarrollo: Secure=false y SameSite=Lax. Cookies host-only, sin Domain.
+- `tino_refresh`: HttpOnly, Path=/api/auth, Expires y Max-Age calculados contra la fecha absoluta de la sesión (hasta 30 días en persistent).
+- `tino_session`: access JWT de compatibilidad, HttpOnly, Path=/, Expires y Max-Age de hasta una hora.
+- Producción: Secure y SameSite=Lax. `https://www.predictplay.online` y `https://api.predictplay.online` son el mismo sitio HTTPS; las cookies son host-only, sin Domain. Desarrollo: Secure=false y SameSite=Lax.
 - Los cinco POST que establecen, renuevan o cierran sesión requieren `Content-Type: application/json` y Origin exacto incluido en CORS_ORIGINS. Origen ausente, null o no autorizado: 403. Herramientas HTTP también deben proporcionar Origin y un cuerpo `{}` cuando aplique.
 - AuthGuard exige Origin autorizado en escrituras autenticadas mediante cookie. Bearer mantiene prioridad y no requiere esta validación en endpoints funcionales. CORS conserva su configuración y headers actuales.
 - Origin estricto es la barrera CSRF; el navegador no permite falsificar ese encabezado desde otro sitio. No se confía en Host, Referer ni cabeceras forwarded.
-- SameSite=None no elimina el bloqueo de cookies de terceros impuesto por algunos navegadores. Si el navegador bloquea la cookie entre sitios, desplegar frontend y API bajo el mismo sitio HTTPS; no almacenar refresh tokens en JavaScript como alternativa.
+- La API de producción debe estar bajo `api.predictplay.online`; usar un `*.vercel.app` la convertiría en un sitio distinto y puede impedir cookies persistentes en iPhone PWA. No almacenar refresh tokens en JavaScript como alternativa.
 
 ## Rotación, concurrencia y revocación
 

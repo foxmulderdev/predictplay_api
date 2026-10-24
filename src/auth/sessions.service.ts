@@ -27,7 +27,7 @@ export class SessionsService {
 
   private cookieOptions(path: string): CookieOptions {
     const production = this.config.get<string>('NODE_ENV') === 'production';
-    return { httpOnly: true, secure: production, sameSite: production ? 'none' : 'lax', path };
+    return { httpOnly: true, secure: production, sameSite: 'lax', path };
   }
 
   private digest(token: string) {
@@ -67,8 +67,12 @@ export class SessionsService {
   }
 
   private setCookies(response: Response, access: string, refresh: string, expiresAt: Date, accessExpiresAt: Date) {
-    response.cookie(SESSION_COOKIE, access, { ...this.cookieOptions('/'), expires: accessExpiresAt });
-    response.cookie(REFRESH_COOKIE, refresh, { ...this.cookieOptions('/api/auth'), expires: expiresAt });
+    response.cookie(SESSION_COOKIE, access, {
+      ...this.cookieOptions('/'), expires: accessExpiresAt, maxAge: Math.max(0, accessExpiresAt.getTime() - Date.now()),
+    });
+    response.cookie(REFRESH_COOKIE, refresh, {
+      ...this.cookieOptions('/api/auth'), expires: expiresAt, maxAge: Math.max(0, expiresAt.getTime() - Date.now()),
+    });
   }
 
   private clearCookies(response: Response) {
@@ -91,7 +95,7 @@ export class SessionsService {
       }
       const item = await this.sessions.findOneAndUpdate({
         _id: token.sessionId, revokedAt: null, expiresAt: { $gt: new Date() },
-      }, { $inc: { rotation: 1 } }, { new: true, session }).exec();
+      }, { $inc: { rotation: 1 } }, { returnDocument: 'after', session }).exec();
       if (!item) return null;
       const user = await this.users.findById(item.userId.toString());
       if (!user || (user.sessionVersion ?? 0) !== item.sessionVersion) return null;

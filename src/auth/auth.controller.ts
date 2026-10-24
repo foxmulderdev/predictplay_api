@@ -44,9 +44,10 @@ export class AuthController {
   @Header('Cache-Control', 'no-store')
   register(
     @Body() dto: RegisterDto,
+    @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ) {
-    return this.auth.register(dto, response);
+    return this.auth.register(dto, request, response);
   }
 
   @Post('login')
@@ -55,9 +56,10 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   login(
     @Body() dto: LoginDto,
+    @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ) {
-    return this.auth.login(dto, response);
+    return this.auth.login(dto, request, response);
   }
 
   @Post('google')
@@ -66,9 +68,10 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   googleLogin(
     @Body() dto: GoogleLoginDto,
+    @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ) {
-    return this.auth.googleLogin(dto, response);
+    return this.auth.googleLogin(dto, request, response);
   }
 
   @Post('logout')

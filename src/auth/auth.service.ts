@@ -29,7 +29,7 @@ export class AuthService {
     private readonly config: ConfigService,
   ) {}
 
-  async register(dto: RegisterDto, response: Response) {
+  async register(dto: RegisterDto, request: Request, response: Response) {
     if (Buffer.byteLength(dto.password, 'utf8') > 72) {
       throw new BadRequestException('La contraseña no debe superar 72 bytes');
     }
@@ -38,10 +38,10 @@ export class AuthService {
     }
     const passwordHash = await hash(dto.password, 12);
     const user = await this.users.create(dto.name, dto.email, passwordHash);
-    return this.sessions.create(user, dto.sessionMode ?? 'standard', response);
+    return this.sessions.create(user, dto.sessionMode ?? 'standard', request, response);
   }
 
-  async login(dto: LoginDto, response: Response) {
+  async login(dto: LoginDto, request: Request, response: Response) {
     const user = await this.users.findByEmail(dto.email);
     const matches = await compare(
       dto.password,
@@ -50,7 +50,7 @@ export class AuthService {
     if (!user || !user.passwordHash || !matches || Buffer.byteLength(dto.password, 'utf8') > 72) {
       throw new UnauthorizedException('Credenciales incorrectas');
     }
-    return this.sessions.create(user, dto.sessionMode ?? 'standard', response);
+    return this.sessions.create(user, dto.sessionMode ?? 'standard', request, response);
   }
 
   logout(request: Request, response: Response) {
@@ -61,7 +61,7 @@ export class AuthService {
     return this.sessions.refresh(request, response);
   }
 
-  async googleLogin(dto: GoogleLoginDto, response: Response) {
+  async googleLogin(dto: GoogleLoginDto, request: Request, response: Response) {
     const audience = this.config.getOrThrow<string>('GOOGLE_CLIENT_ID').trim();
     if (!audience) throw new Error('GOOGLE_CLIENT_ID no está configurado');
     let payload: TokenPayload | undefined;
@@ -86,6 +86,6 @@ export class AuthService {
       ? payload.name.trim()
       : payload.email;
     const user = await this.users.findOrCreateGoogleUser(name, payload.email, payload.sub);
-    return this.sessions.create(user, dto.sessionMode ?? 'standard', response);
+    return this.sessions.create(user, dto.sessionMode ?? 'standard', request, response);
   }
 }

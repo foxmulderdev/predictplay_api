@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
@@ -16,6 +16,8 @@ const HOUR_MS = 60 * 60 * 1000;
 
 @Injectable()
 export class SessionsService {
+  private readonly logger = new Logger(SessionsService.name);
+
   constructor(
     @InjectConnection() private readonly connection: Connection,
     @InjectModel(AuthSession.name) private readonly sessions: Model<AuthSession>,
@@ -25,9 +27,18 @@ export class SessionsService {
     private readonly config: ConfigService,
   ) {}
 
-  private cookieOptions(path: string): CookieOptions {
+  private isCapacitorRequest(request: Request): boolean {
+    return request.headers.origin === 'https://localhost';
+  }
+
+  private logNativeRefresh(cookiePresent: boolean, outcome: 'rotated' | 'rejected') {
+    // Temporary Android session diagnostic. It never logs token or cookie values.
+    this.logger.log(`[AuthRefresh] origin=https://localhost refreshCookiePresent=${cookiePresent} outcome=${outcome}`);
+  }
+
+  private cookieOptions(path: string, crossSite = false): CookieOptions {
     const production = this.config.get<string>('NODE_ENV') === 'production';
-    return { httpOnly: true, secure: production, sameSite: 'lax', path };
+    return { httpOnly: true, secure: production || crossSite, sameSite: crossSite ? 'none' : 'lax', path };
   }
 
   private digest(token: string) {
@@ -40,7 +51,7 @@ export class SessionsService {
     return typeof token === 'string' && /^[a-f0-9]{64}$/.test(token) ? token : null;
   }
 
-  async create(user: UserDocument, mode: 'standard' | 'persistent', response: Response) {
+  async create(user: UserDocument, mode: 'standard' | 'persistent', request: Request, response: Response) {
     await Promise.all([this.sessions.init(), this.tokens.init()]);
     const expiresAt = new Date(Date.now() + (mode === 'persistent' ? 30 * 24 : 2) * HOUR_MS);
     const refresh = randomBytes(32).toString('hex');
@@ -53,7 +64,7 @@ export class SessionsService {
       }], { session });
       return this.access(user, item._id, expiresAt);
     });
-    this.setCookies(response, result.token, refresh, expiresAt, result.accessExpiresAt);
+    this.setCookies(response, result.token, refresh, expiresAt, result.accessExpiresAt, this.isCapacitorRequest(request));
     return { user: toPublicUser(user), token: result.token };
   }
 
@@ -66,23 +77,27 @@ export class SessionsService {
     return { token, accessExpiresAt: new Date(Date.now() + expiresIn * 1000) };
   }
 
-  private setCookies(response: Response, access: string, refresh: string, expiresAt: Date, accessExpiresAt: Date) {
+  private setCookies(response: Response, access: string, refresh: string, expiresAt: Date, accessExpiresAt: Date, crossSite: boolean) {
     response.cookie(SESSION_COOKIE, access, {
-      ...this.cookieOptions('/'), expires: accessExpiresAt, maxAge: Math.max(0, accessExpiresAt.getTime() - Date.now()),
+      ...this.cookieOptions('/', crossSite), expires: accessExpiresAt, maxAge: Math.max(0, accessExpiresAt.getTime() - Date.now()),
     });
     response.cookie(REFRESH_COOKIE, refresh, {
-      ...this.cookieOptions('/api/auth'), expires: expiresAt, maxAge: Math.max(0, expiresAt.getTime() - Date.now()),
+      ...this.cookieOptions('/api/auth', crossSite), expires: expiresAt, maxAge: Math.max(0, expiresAt.getTime() - Date.now()),
     });
   }
 
-  private clearCookies(response: Response) {
-    response.clearCookie(SESSION_COOKIE, this.cookieOptions('/'));
-    response.clearCookie(REFRESH_COOKIE, this.cookieOptions('/api/auth'));
+  private clearCookies(response: Response, crossSite: boolean) {
+    response.clearCookie(SESSION_COOKIE, this.cookieOptions('/', crossSite));
+    response.clearCookie(REFRESH_COOKIE, this.cookieOptions('/api/auth', crossSite));
   }
 
   async refresh(request: Request, response: Response) {
+    const crossSite = this.isCapacitorRequest(request);
     const previous = this.refreshCookie(request);
-    if (!previous) throw new UnauthorizedException('Sesión inválida');
+    if (!previous) {
+      if (crossSite) this.logNativeRefresh(false, 'rejected');
+      throw new UnauthorizedException('Sesión inválida');
+    }
     const tokenHash = this.digest(previous);
     const refresh = randomBytes(32).toString('hex');
     const result = await this.connection.transaction(async session => {
@@ -114,10 +129,12 @@ export class SessionsService {
     });
     if (!result) {
       // Throw only after commit so replay revocation cannot be rolled back.
-      this.clearCookies(response);
+      this.clearCookies(response, crossSite);
+      if (crossSite) this.logNativeRefresh(true, 'rejected');
       throw new UnauthorizedException('Sesión inválida');
     }
-    this.setCookies(response, result.token, refresh, result.expiresAt, result.accessExpiresAt);
+    this.setCookies(response, result.token, refresh, result.expiresAt, result.accessExpiresAt, crossSite);
+    if (crossSite) this.logNativeRefresh(true, 'rotated');
     return { user: toPublicUser(result.user), token: result.token };
   }
 
@@ -146,6 +163,6 @@ export class SessionsService {
         await this.sessions.updateOne({ _id: payload.sid, userId: payload.sub }, { $set: { revokedAt: new Date() } }).exec();
       }
     }
-    this.clearCookies(response);
+    this.clearCookies(response, this.isCapacitorRequest(request));
   }
 }

@@ -13,6 +13,17 @@ import { AuthSession, RefreshToken } from './session.schema.js';
 export const SESSION_COOKIE = 'tino_session';
 const REFRESH_COOKIE = 'tino_refresh';
 const HOUR_MS = 60 * 60 * 1000;
+type NativeRefreshOutcome =
+  | 'rotated'
+  | 'refresh-cookie-absent'
+  | 'refresh-cookie-malformed'
+  | 'refresh-token-not-found'
+  | 'refresh-token-expired'
+  | 'refresh-token-reused'
+  | 'session-not-found'
+  | 'session-revoked'
+  | 'session-expired'
+  | 'user-session-invalidated';
 
 @Injectable()
 export class SessionsService {
@@ -31,9 +42,15 @@ export class SessionsService {
     return request.headers.origin === 'https://localhost';
   }
 
-  private logNativeRefresh(cookiePresent: boolean, outcome: 'rotated' | 'rejected') {
+  private logNativeRefresh(outcome: NativeRefreshOutcome) {
     // Temporary Android session diagnostic. It never logs token or cookie values.
-    this.logger.log(`[AuthRefresh] origin=https://localhost refreshCookiePresent=${cookiePresent} outcome=${outcome}`);
+    this.logger.log(`[AuthRefresh] origin=https://localhost outcome=${outcome}`);
+  }
+
+  private logNativeSessionIssued(mode: 'standard' | 'persistent', expiresAt: Date) {
+    // Temporary Android session diagnostic. It never logs token or cookie values.
+    const maxAgeSeconds = Math.max(0, Math.floor((expiresAt.getTime() - Date.now()) / 1000));
+    this.logger.log(`[AuthSession] origin=https://localhost refreshCookie=issued sameSite=none secure=true path=/api/auth mode=${mode} maxAgeSeconds=${maxAgeSeconds}`);
   }
 
   private cookieOptions(path: string, crossSite = false): CookieOptions {
@@ -51,6 +68,13 @@ export class SessionsService {
     return typeof token === 'string' && /^[a-f0-9]{64}$/.test(token) ? token : null;
   }
 
+  private refreshCookieOutcome(request: Request): Extract<NativeRefreshOutcome, 'refresh-cookie-absent' | 'refresh-cookie-malformed'> {
+    const cookieHeader = request.headers.cookie;
+    return typeof cookieHeader === 'string' && new RegExp(`(?:^|;\\s*)${REFRESH_COOKIE}=`).test(cookieHeader)
+      ? 'refresh-cookie-malformed'
+      : 'refresh-cookie-absent';
+  }
+
   async create(user: UserDocument, mode: 'standard' | 'persistent', request: Request, response: Response) {
     await Promise.all([this.sessions.init(), this.tokens.init()]);
     const expiresAt = new Date(Date.now() + (mode === 'persistent' ? 30 * 24 : 2) * HOUR_MS);
@@ -64,7 +88,9 @@ export class SessionsService {
       }], { session });
       return this.access(user, item._id, expiresAt);
     });
-    this.setCookies(response, result.token, refresh, expiresAt, result.accessExpiresAt, this.isCapacitorRequest(request));
+    const crossSite = this.isCapacitorRequest(request);
+    this.setCookies(response, result.token, refresh, expiresAt, result.accessExpiresAt, crossSite);
+    if (crossSite) this.logNativeSessionIssued(mode, expiresAt);
     return { user: toPublicUser(user), token: result.token };
   }
 
@@ -95,29 +121,46 @@ export class SessionsService {
     const crossSite = this.isCapacitorRequest(request);
     const previous = this.refreshCookie(request);
     if (!previous) {
-      if (crossSite) this.logNativeRefresh(false, 'rejected');
+      if (crossSite) this.logNativeRefresh(this.refreshCookieOutcome(request));
       throw new UnauthorizedException('Sesión inválida');
     }
     const tokenHash = this.digest(previous);
     const refresh = randomBytes(32).toString('hex');
+    let rejection: Exclude<NativeRefreshOutcome, 'rotated' | 'refresh-cookie-absent' | 'refresh-cookie-malformed'> = 'refresh-token-not-found';
     const result = await this.connection.transaction(async session => {
       const token = await this.tokens.findOne({ tokenHash }).session(session).exec();
-      if (!token || token.expiresAt <= new Date()) return null;
+      if (!token) return null;
+      if (token.expiresAt <= new Date()) {
+        rejection = 'refresh-token-expired';
+        return null;
+      }
       // Keep consumed hashes until the absolute deadline so every replay remains detectable.
       if (token.usedAt) {
+        rejection = 'refresh-token-reused';
         await this.sessions.updateOne({ _id: token.sessionId }, { $set: { revokedAt: new Date() } }, { session }).exec();
         return null;
       }
       const item = await this.sessions.findOneAndUpdate({
         _id: token.sessionId, revokedAt: null, expiresAt: { $gt: new Date() },
       }, { $inc: { rotation: 1 } }, { returnDocument: 'after', session }).exec();
-      if (!item) return null;
+      if (!item) {
+        const sessionItem = await this.sessions.findById(token.sessionId).session(session).exec();
+        rejection = !sessionItem ? 'session-not-found'
+          : sessionItem.revokedAt ? 'session-revoked'
+          : sessionItem.expiresAt <= new Date() ? 'session-expired'
+          : 'refresh-token-reused';
+        return null;
+      }
       const user = await this.users.findById(item.userId.toString());
-      if (!user || (user.sessionVersion ?? 0) !== item.sessionVersion) return null;
+      if (!user || (user.sessionVersion ?? 0) !== item.sessionVersion) {
+        rejection = 'user-session-invalidated';
+        return null;
+      }
       const consumed = await this.tokens.updateOne({ _id: token._id, usedAt: null }, {
         $set: { usedAt: new Date() },
       }, { session }).exec();
       if (!consumed.modifiedCount) {
+        rejection = 'refresh-token-reused';
         await this.sessions.updateOne({ _id: item._id }, { $set: { revokedAt: new Date() } }, { session }).exec();
         return null;
       }
@@ -130,11 +173,11 @@ export class SessionsService {
     if (!result) {
       // Throw only after commit so replay revocation cannot be rolled back.
       this.clearCookies(response, crossSite);
-      if (crossSite) this.logNativeRefresh(true, 'rejected');
+      if (crossSite) this.logNativeRefresh(rejection);
       throw new UnauthorizedException('Sesión inválida');
     }
     this.setCookies(response, result.token, refresh, result.expiresAt, result.accessExpiresAt, crossSite);
-    if (crossSite) this.logNativeRefresh(true, 'rotated');
+    if (crossSite) this.logNativeRefresh('rotated');
     return { user: toPublicUser(result.user), token: result.token };
   }
 

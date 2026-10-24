@@ -16,6 +16,7 @@ import { PredictionsModule } from './predictions/predictions.module.js';
 import { HomeModule } from './home/home.module.js';
 import { PushModule } from './push/push.module.js';
 import { PaymentAccountsModule } from './payment-accounts/payment-accounts.module.js';
+import { FootballSyncModule } from './football-sync/football-sync.module.js';
 
 @Module({
   imports: [
@@ -39,6 +40,7 @@ import { PaymentAccountsModule } from './payment-accounts/payment-accounts.modul
     HomeModule,
     PushModule,
     PaymentAccountsModule,
+    FootballSyncModule,
   ],
   controllers: [AppController],
   providers: [AppService],

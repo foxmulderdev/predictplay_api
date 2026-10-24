@@ -9,7 +9,7 @@ Schemas are Mongoose classes. References are ObjectIds unless noted.
 | `recoveryratelimits` | hashed recovery email/IP bucket | password recovery rate control |
 | `groups`, `groupMembers` | Group ↔ User | unique `(groupId,userId)`; `owner` or `member` |
 | `pools`, `poolMembers`, `poolRounds`, `poolInvites` | Pool → Group/Season; member and enabled-round joins | unique member/round pairs; invite token lifecycle |
-| `sports`, `leagues`, `seasons`, `seasonTeams`, `teams`, `rounds` | catalog hierarchy | unique slugs per parent; unique `(seasonId,teamId)` and round number per season |
+| `sports`, `leagues`, `seasons`, `seasonTeams`, `teams`, `rounds` | catalog hierarchy | unique slugs per parent; `Team.goalApiName` is an optional provider-name alias; unique `(seasonId,teamId)` and round number per season |
 | `matches` | Season, Round, home/away Team | unique `(roundId,homeTeamId,awayTeamId)`; global actual score/result |
 | `predictions` | Pool, User, Match | unique `(poolId,userId,matchId)`; user choice and evaluated points |
 | `pushsubscriptions` | User | unique endpoint hash; encrypted subscription envelope |

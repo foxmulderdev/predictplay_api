@@ -1,4 +1,4 @@
-import { IsDateString, IsMongoId, IsOptional } from 'class-validator';
+import { IsDateString, IsMongoId, IsOptional, IsString, Length } from 'class-validator';
 
 export class UpdateMatchDto {
   @IsOptional()
@@ -12,4 +12,9 @@ export class UpdateMatchDto {
   @IsOptional()
   @IsDateString({ strict: true })
   kickoffAt?: string;
+
+  @IsOptional()
+  @IsString()
+  @Length(1, 128)
+  goalApiFixtureId?: string;
 }

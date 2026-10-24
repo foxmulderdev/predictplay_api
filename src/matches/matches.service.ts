@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
-import { type Connection, Model } from 'mongoose';
+import { type Connection, Model, Types } from 'mongoose';
 import { PredictionsService } from '../predictions/predictions.service.js';
 import { toObjectId, rethrowDuplicate } from '../common/catalog.utils.js';
 import { RoundsService } from '../rounds/rounds.service.js';
@@ -106,6 +106,7 @@ export class MatchesService {
         ...(dto.homeTeamId !== undefined ? { homeTeamId } : {}),
         ...(dto.awayTeamId !== undefined ? { awayTeamId } : {}),
         ...(dto.kickoffAt !== undefined ? { kickoffAt: new Date(dto.kickoffAt) } : {}),
+        ...(dto.goalApiFixtureId !== undefined ? { goalApiFixtureId: dto.goalApiFixtureId.trim() } : {}),
       } },
       { new: true, runValidators: true },
     ).exec();
@@ -166,6 +167,31 @@ export class MatchesService {
     });
   }
 
+  async syncGoalApiResult(matchId: Types.ObjectId, update: {
+    status: MatchStatus; homeScore?: number; awayScore?: number; providerStatus: string;
+  }) {
+    return this.connection.transaction(async (session) => {
+      const item = await this.items.findById(matchId).session(session).exec();
+      if (!item || item.status === MatchStatus.Finished) return false;
+      const result = update.status === MatchStatus.Finished && update.homeScore !== undefined && update.awayScore !== undefined
+        ? update.homeScore > update.awayScore ? MatchOutcome.Home : update.homeScore === update.awayScore ? MatchOutcome.Draw : MatchOutcome.Away
+        : undefined;
+      const changed = item.status !== update.status || item.homeScore !== update.homeScore || item.awayScore !== update.awayScore ||
+        item.goalApiStatus !== update.providerStatus || (result !== undefined && item.result !== result);
+      if (!changed) return false;
+      item.status = update.status;
+      item.homeScore = update.homeScore;
+      item.awayScore = update.awayScore;
+      item.goalApiStatus = update.providerStatus;
+      item.goalApiLastSyncAt = new Date();
+      item.result = result;
+      await item.save({ session });
+      if (result !== undefined) await this.predictions.evaluateMatch(item._id, result, session);
+      else await this.predictions.resetMatchEvaluation(item._id, session);
+      return true;
+    });
+  }
+
   async resetResult(id: string) {
     const matchId = toObjectId(id);
     return this.connection.transaction(async (session) => {
@@ -180,4 +206,3 @@ export class MatchesService {
     });
   }
 }
-

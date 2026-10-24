@@ -54,6 +54,8 @@ including `/matches/:id/status`, `/matches/:id/result`, and `/matches/:id/result
 | --- | --- | --- |
 | POST | `/internal/matches/sync-started` | PushCronGuard; initializes scheduled matches at kickoff |
 | POST | `/internal/push/pending-predictions` | PushCronGuard; PushService reminders |
+| GET | `/cron/football-sync` | FootballSyncCronGuard; GOAL API result synchronization |
+| POST | `/admin/football-sync` | no guard; manually runs the same GOAL API synchronization |
 
 `PushCronGuard` expects the existing cron secret as a Bearer credential. Swagger is
 available at `/api/docs` only when enabled by configuration.

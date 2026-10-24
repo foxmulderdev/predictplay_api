@@ -19,6 +19,12 @@ export class UpdateTeamDto {
   shortName?: string;
 
   @IsOptional()
+  @Transform(({ value }: { value: unknown }) => typeof value === 'string' ? value.trim() || undefined : value ?? undefined)
+  @IsString()
+  @MinLength(1)
+  goalApiName?: string;
+
+  @IsOptional()
   @Transform(({ value }: { value: unknown }) => typeof value === 'string' ? value.trim() : value)
   @IsString()
   @MinLength(1)

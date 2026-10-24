@@ -42,12 +42,22 @@ export class Match {
   @Prop({ type: String, enum: MatchOutcome })
   result?: MatchOutcome;
 
+  @Prop()
+  goalApiFixtureId?: string;
+
+  @Prop()
+  goalApiLastSyncAt?: Date;
+
+  @Prop()
+  goalApiStatus?: string;
+
   createdAt: Date;
   updatedAt: Date;
 }
 
 export const MatchSchema = SchemaFactory.createForClass(Match);
 MatchSchema.index({ roundId: 1, homeTeamId: 1, awayTeamId: 1 }, { unique: true });
+MatchSchema.index({ goalApiFixtureId: 1 }, { unique: true, partialFilterExpression: { goalApiFixtureId: { $exists: true } } });
 
 export function toPublicMatch(item: HydratedDocument<Match>) {
   return {
@@ -61,8 +71,8 @@ export function toPublicMatch(item: HydratedDocument<Match>) {
     awayScore: item.awayScore,
     status: item.status,
     result: item.result,
+    goalApiFixtureId: item.goalApiFixtureId,
     createdAt: item.createdAt,
     updatedAt: item.updatedAt,
   };
 }
-

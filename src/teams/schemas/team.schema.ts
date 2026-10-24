@@ -14,6 +14,9 @@ export class Team {
   @Prop({ trim: true })
   shortName?: string;
 
+  @Prop({ trim: true })
+  goalApiName?: string;
+
   @Prop({ required: true, trim: true })
   slug: string;
 
@@ -39,6 +42,7 @@ export function toPublicTeam(item: HydratedDocument<Team>) {
     leagueId: item.leagueId?.toString() ?? null,
     name: item.name,
     shortName: item.shortName,
+    goalApiName: item.goalApiName,
     slug: item.slug,
     countryCode: item.countryCode,
     logoUrl: item.logoUrl,
@@ -47,4 +51,3 @@ export function toPublicTeam(item: HydratedDocument<Team>) {
     updatedAt: item.updatedAt,
   };
 }
-

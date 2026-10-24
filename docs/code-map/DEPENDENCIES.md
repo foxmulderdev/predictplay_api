@@ -29,6 +29,8 @@ flowchart LR
 - Results: MatchesService writes final outcomes in a transaction then calls
   `PredictionsService.evaluateMatch`; reverting a result resets evaluations. Do not
   score provisional `in_progress` matches.
+- Football sync: the cron acquires a MongoDB lease, reads only linked unfinished
+  Matches from GOAL API, and delegates final results to MatchesService.
 - Push: subscriptions are encrypted in PushService. CustomPushService snapshots allowed
   devices, rechecks membership/preference before individual sends, and records outcomes.
   Reminder delivery dedupe is separate in PushDelivery and must remain separate.

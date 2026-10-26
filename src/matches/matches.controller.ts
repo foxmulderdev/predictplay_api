@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, UseGuards, ValidationPipe } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards, ValidationPipe } from '@nestjs/common';
 import { AuthGuard } from '../auth/guards/auth.guard.js';
 import { AdminGuard } from '../auth/guards/admin.guard.js';
 import { CreateMatchDto } from './dto/create-match.dto.js';
@@ -15,6 +15,12 @@ export class MatchesController {
   @Get('rounds/:roundId/matches')
   findAll(@Param('roundId') roundId: string) {
     return this.matches.findAll(roundId);
+  }
+
+  @Get('seasons/:seasonId/matches')
+  @UseGuards(AdminGuard)
+  findBySeasonAndTeam(@Param('seasonId') seasonId: string, @Query('teamId') teamId: string) {
+    return this.matches.findBySeasonAndTeam(seasonId, teamId);
   }
 
   @Post('rounds/:roundId/matches')

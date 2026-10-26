@@ -33,7 +33,8 @@ All routes below are prefixed `/api`. `Auth` means `AuthGuard`; `Admin` means
 All catalog reads require Auth; writes are Admin. Each has standard list/detail/create/update
 as implemented by its controller: `/sports`, `/leagues`, `/teams`, `/seasons`, `/rounds`.
 Season team routes are `/seasons/:id/teams`; round list/create is `/seasons/:seasonId/rounds`.
-Match reads are Auth: `/rounds/:roundId/matches`, `/matches/:id`. Match creation and updates,
+Match reads are Auth: `/rounds/:roundId/matches`, `/matches/:id`; the administrative season/team query is
+`/seasons/:seasonId/matches?teamId=:teamId`. Match creation and updates,
 including `/matches/:id/status`, `/matches/:id/result`, and `/matches/:id/result/reset`, are Admin.
 
 ## Push and payment accounts

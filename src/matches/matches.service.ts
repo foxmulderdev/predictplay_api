@@ -57,6 +57,18 @@ export class MatchesService {
     return items.map(toPublicMatch);
   }
 
+  async findBySeasonAndTeam(seasonId: string, teamId: string) {
+    if (!teamId) throw new BadRequestException('teamId es requerido');
+    const season = await this.seasons.requireOne(seasonId);
+    const team = toObjectId(teamId);
+    await this.seasons.requireTeams(season._id, [team]);
+    const items = await this.items.find({
+      seasonId: season._id,
+      $or: [{ homeTeamId: team }, { awayTeamId: team }],
+    }).sort({ kickoffAt: 1, _id: 1 }).exec();
+    return items.map(toPublicMatch);
+  }
+
   async initializeStartedMatches() {
     const result = await this.items.updateMany({
       kickoffAt: { $type: 'date', $lte: new Date() },

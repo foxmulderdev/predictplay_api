@@ -16,6 +16,11 @@ import { GroupMember, GroupMemberSchema } from '../groups/schemas/group-member.s
 import { PoolInvite, PoolInviteSchema } from './schemas/pool-invite.schema.js';
 import { PoolInvitesController } from './pool-invites.controller.js';
 import { PoolInvitesService } from './pool-invites.service.js';
+import { PoolRoundTreasury, PoolRoundTreasurySchema } from './schemas/pool-round-treasury.schema.js';
+import { PoolPlayerTreasury, PoolPlayerTreasurySchema } from './schemas/pool-player-treasury.schema.js';
+import { PoolTreasuryController } from './pool-treasury.controller.js';
+import { PoolTreasuryService } from './pool-treasury.service.js';
+import { User, UserSchema } from '../users/schemas/user.schema.js';
 
 @Module({
   imports: [
@@ -32,10 +37,13 @@ import { PoolInvitesService } from './pool-invites.service.js';
       { name: Group.name, schema: GroupSchema },
       { name: GroupMember.name, schema: GroupMemberSchema },
       { name: PoolInvite.name, schema: PoolInviteSchema },
+      { name: PoolRoundTreasury.name, schema: PoolRoundTreasurySchema },
+      { name: PoolPlayerTreasury.name, schema: PoolPlayerTreasurySchema },
+      { name: User.name, schema: UserSchema },
     ]),
   ],
-  controllers: [PoolsController, PoolInvitesController],
-  providers: [PoolsService, PoolInvitesService],
-  exports: [PoolsService],
+  controllers: [PoolsController, PoolInvitesController, PoolTreasuryController],
+  providers: [PoolsService, PoolInvitesService, PoolTreasuryService],
+  exports: [PoolsService, PoolTreasuryService],
 })
 export class PoolsModule {}

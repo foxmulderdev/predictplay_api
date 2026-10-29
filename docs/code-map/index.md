@@ -6,11 +6,11 @@ feature modules and provides MongoDB through `ConfigService`.
 
 Start here, then read only the linked page that matches the task:
 
-- [Modules](MODULES.md): module ownership and primary files.
-- [Endpoints](ENDPOINTS.md): existing HTTP surface and guards.
-- [Data models](DATA-MODELS.md): MongoDB collections, references and indexes.
-- [Dependencies](DEPENDENCIES.md): high-risk flows and shared services.
-- [Codex guide](CODEX-GUIDE.md): low-context navigation procedure.
+- [Modules](modules.md): module ownership and primary files.
+- [Endpoints](endpoints.md): existing HTTP surface and guards.
+- [Data models](data-models.md): MongoDB collections, references and indexes.
+- [Dependencies](dependencies.md): high-risk flows and shared services.
+- [Codex guide](codex-guide.md): low-context navigation procedure.
 
 ## Feature index
 

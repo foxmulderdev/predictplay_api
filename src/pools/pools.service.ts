@@ -233,19 +233,17 @@ export class PoolsService {
     const matchIds = matches.map((match) => match._id);
     const locks = await getRoundLocks(this.matches, [roundObjectId]);
     const isLocked = locks.get(roundObjectId.toString())?.isLocked === true;
-    const visibleFilter = {
+    const allPredictions = await this.predictions.find({
       poolId: pool._id,
       matchId: { $in: matchIds },
-      ...(isLocked ? {} : { userId: participantId }),
-    };
-    const visiblePredictions = await this.predictions.find(visibleFilter)
-      .select('userId matchId prediction').lean().exec();
-    const selections = new Map<string, Record<string, Prediction['prediction']>>();
-    for (const prediction of visiblePredictions) {
-      const participantId = prediction.userId.toString();
-      const choices = selections.get(participantId) ?? {};
-      choices[prediction.matchId.toString()] = prediction.prediction;
-      selections.set(participantId, choices);
+    }).select('userId matchId prediction').lean().exec();
+    const selections = new Map<string, Record<string, string>>();
+    for (const prediction of allPredictions) {
+      const predUserId = prediction.userId.toString();
+      const choices = selections.get(predUserId) ?? {};
+      const canReveal = isLocked || predUserId === userId;
+      choices[prediction.matchId.toString()] = canReveal ? prediction.prediction : 'masked';
+      selections.set(predUserId, choices);
     }
     const members = await this.members
       .find({ poolId: pool._id })
@@ -256,7 +254,7 @@ export class PoolsService {
       _id: Types.ObjectId; points: number; correctPredictions: number;
       incorrectPredictions: number; totalPredictions: number;
     }>([
-      { $match: visibleFilter },
+      { $match: { poolId: pool._id, matchId: { $in: matchIds } } },
       { $group: {
         _id: '$userId',
         points: { $sum: { $ifNull: ['$points', 0] } },

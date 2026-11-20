@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { randomUUID } from 'node:crypto';
@@ -9,6 +9,11 @@ import { Team } from '../teams/schemas/team.schema.js';
 import { Season } from '../seasons/schemas/season.schema.js';
 import { GoalApiService, type GoalFixture } from './goal-api.service.js';
 import { FootballSyncState } from './schemas/football-sync-state.schema.js';
+import { RoundsService } from '../rounds/rounds.service.js';
+import { SeasonsService } from '../seasons/seasons.service.js';
+import { MatchOutcome } from '../common/match-outcome.js';
+import { toObjectId } from '../common/catalog.utils.js';
+import { ImportRoundFixturesDto } from './dto/fixture-sync.dto.js';
 
 type TeamMismatchDetail = {
   matchId: string;
@@ -38,6 +43,8 @@ export class FootballSyncService {
     private readonly config: ConfigService,
     private readonly goal: GoalApiService,
     private readonly matches: MatchesService,
+    private readonly roundsService: RoundsService,
+    private readonly seasonsService: SeasonsService,
     @InjectModel(Match.name) private readonly matchModel: Model<Match>,
     @InjectModel(Team.name) private readonly teams: Model<Team>,
     @InjectModel(Season.name) private readonly seasons: Model<Season>,
@@ -297,5 +304,199 @@ export class FootballSyncService {
       if (error && typeof error === 'object' && 'code' in error && error.code === 11000) return null;
       throw error;
     }
+  }
+
+  async previewRoundFixtures(roundId: string, fromQuery?: string, toQuery?: string) {
+    const round = await this.roundsService.requireOne(roundId);
+    const season = await this.seasonsService.requireOne(round.seasonId.toString());
+
+    let fromDate: Date;
+    let toDate: Date;
+    if (fromQuery && toQuery && !Number.isNaN(Date.parse(fromQuery)) && !Number.isNaN(Date.parse(toQuery))) {
+      fromDate = new Date(fromQuery);
+      toDate = new Date(toQuery);
+    } else if (round.startDate && round.endDate) {
+      fromDate = new Date(round.startDate.getTime() - 2 * 24 * 60 * 60_000);
+      toDate = new Date(round.endDate.getTime() + 2 * 24 * 60 * 60_000);
+    } else if (round.startDate) {
+      fromDate = new Date(round.startDate.getTime() - 2 * 24 * 60 * 60_000);
+      toDate = new Date(round.startDate.getTime() + 7 * 24 * 60 * 60_000);
+    } else {
+      const now = new Date();
+      fromDate = new Date(now.getTime() - 7 * 24 * 60 * 60_000);
+      toDate = new Date(now.getTime() + 14 * 24 * 60 * 60_000);
+    }
+
+    const leagueId = this.config.get<string>('GOAL_API_LEAGUE_ID')?.trim();
+    if (!leagueId) {
+      throw new BadRequestException('GOAL_API_LEAGUE_ID no está configurado en las variables de entorno');
+    }
+
+    const response = await this.goal.fixtures(leagueId, fromDate, toDate);
+    const seasonTeams = await this.seasonsService.findTeams(season._id.toString());
+
+    const teamMap = new Map<string, (typeof seasonTeams)[0]>();
+    for (const t of seasonTeams) {
+      teamMap.set(this.normalize(t.name), t);
+      if (t.goalApiName) {
+        teamMap.set(this.normalize(t.goalApiName), t);
+      }
+      if (t.shortName) {
+        teamMap.set(this.normalize(t.shortName), t);
+      }
+    }
+
+    const existingMatches = await this.matchModel.find({ roundId: round._id }).lean().exec();
+    const existingByFixtureId = new Set(
+      (await this.matchModel.find({ goalApiFixtureId: { $exists: true, $ne: '' } }).select('goalApiFixtureId').lean().exec())
+        .map((m) => m.goalApiFixtureId),
+    );
+    const existingPairsInRound = new Set(
+      existingMatches.map((m) => `${m.homeTeamId.toString()}_${m.awayTeamId.toString()}`),
+    );
+
+    const fixtures = response.fixtures.map((fixture) => {
+      const normHome = fixture.homeTeamName ? this.normalize(fixture.homeTeamName) : '';
+      const normAway = fixture.awayTeamName ? this.normalize(fixture.awayTeamName) : '';
+      const homeTeam = normHome ? teamMap.get(normHome) : null;
+      const awayTeam = normAway ? teamMap.get(normAway) : null;
+
+      let status: 'missing' | 'existing' | 'unmatched_team' = 'missing';
+      let reason: string | undefined;
+
+      if (!homeTeam || !awayTeam) {
+        status = 'unmatched_team';
+        const missingParts: string[] = [];
+        if (!homeTeam && fixture.homeTeamName) missingParts.push(`Local: "${fixture.homeTeamName}"`);
+        if (!awayTeam && fixture.awayTeamName) missingParts.push(`Visitante: "${fixture.awayTeamName}"`);
+        reason = `Equipo(s) no encontrado(s) en la temporada (${missingParts.join(', ')})`;
+      } else if (homeTeam.id === awayTeam.id) {
+        status = 'unmatched_team';
+        reason = 'Equipo local y visitante idénticos';
+      } else if (existingByFixtureId.has(fixture.id)) {
+        status = 'existing';
+        reason = 'Ya importado previamente (mismo Goal API ID)';
+      } else if (existingPairsInRound.has(`${homeTeam.id}_${awayTeam.id}`)) {
+        status = 'existing';
+        reason = 'Ya existe en esta jornada';
+      }
+
+      return {
+        goalApiFixtureId: fixture.id,
+        kickoffAt: fixture.kickoffAt ? fixture.kickoffAt.toISOString() : null,
+        providerStatus: fixture.status,
+        homeScore: fixture.homeScore,
+        awayScore: fixture.awayScore,
+        providerHomeTeamName: fixture.homeTeamName,
+        providerAwayTeamName: fixture.awayTeamName,
+        homeTeam: homeTeam ? { id: homeTeam.id, name: homeTeam.name, logoUrl: homeTeam.logoUrl } : null,
+        awayTeam: awayTeam ? { id: awayTeam.id, name: awayTeam.name, logoUrl: awayTeam.logoUrl } : null,
+        status,
+        reason,
+        canImport: status === 'missing' && !!fixture.kickoffAt,
+      };
+    }).sort((a, b) => {
+      if (!a.kickoffAt) return 1;
+      if (!b.kickoffAt) return -1;
+      return Date.parse(a.kickoffAt) - Date.parse(b.kickoffAt);
+    });
+
+    return {
+      roundId: round._id.toString(),
+      roundNumber: round.number,
+      from: fromDate.toISOString().slice(0, 10),
+      to: toDate.toISOString().slice(0, 10),
+      totalFound: fixtures.length,
+      missingCount: fixtures.filter((i) => i.status === 'missing').length,
+      existingCount: fixtures.filter((i) => i.status === 'existing').length,
+      unmatchedCount: fixtures.filter((i) => i.status === 'unmatched_team').length,
+      fixtures,
+    };
+  }
+
+  async importRoundFixtures(roundId: string, dto: ImportRoundFixturesDto) {
+    const round = await this.roundsService.requireOne(roundId);
+    const season = await this.seasonsService.requireOne(round.seasonId.toString());
+
+    let imported = 0;
+    let skipped = 0;
+
+    for (const item of dto.fixtures) {
+      const homeTeamId = toObjectId(item.homeTeamId);
+      const awayTeamId = toObjectId(item.awayTeamId);
+
+      if (homeTeamId.equals(awayTeamId)) {
+        this.logger.warn(`Skipping fixture ${item.goalApiFixtureId}: identical home and away team ${homeTeamId}`);
+        skipped++;
+        continue;
+      }
+
+      try {
+        await this.seasonsService.requireTeams(season._id, [homeTeamId, awayTeamId]);
+      } catch (err) {
+        this.logger.warn(`Skipping fixture ${item.goalApiFixtureId}: teams not in season (${homeTeamId}, ${awayTeamId}): ${err}`);
+        skipped++;
+        continue;
+      }
+
+      const duplicateGoal = await this.matchModel.exists({ goalApiFixtureId: item.goalApiFixtureId });
+      if (duplicateGoal) {
+        this.logger.warn(`Skipping fixture ${item.goalApiFixtureId}: already exists by goalApiFixtureId`);
+        skipped++;
+        continue;
+      }
+
+      const duplicateRound = await this.matchModel.exists({
+        roundId: round._id,
+        homeTeamId,
+        awayTeamId,
+      });
+      if (duplicateRound) {
+        this.logger.warn(`Skipping fixture ${item.goalApiFixtureId}: matchup already exists in round`);
+        skipped++;
+        continue;
+      }
+
+      const homeScore = typeof item.homeScore === 'number' && Number.isInteger(item.homeScore) ? item.homeScore : undefined;
+      const awayScore = typeof item.awayScore === 'number' && Number.isInteger(item.awayScore) ? item.awayScore : undefined;
+
+      let status = MatchStatus.Scheduled;
+      let result: MatchOutcome | undefined;
+      if (item.providerStatus && this.isFinalStatus(item.providerStatus)) {
+        status = MatchStatus.Finished;
+        if (homeScore !== undefined && awayScore !== undefined) {
+          if (homeScore > awayScore) result = MatchOutcome.Home;
+          else if (homeScore < awayScore) result = MatchOutcome.Away;
+          else result = MatchOutcome.Draw;
+        }
+      } else if (item.providerStatus && this.isLiveStatus(item.providerStatus)) {
+        status = MatchStatus.InProgress;
+      }
+
+      try {
+        const matchDoc: Record<string, unknown> = {
+          seasonId: season._id,
+          roundId: round._id,
+          homeTeamId,
+          awayTeamId,
+          kickoffAt: new Date(item.kickoffAt),
+          status,
+          goalApiFixtureId: item.goalApiFixtureId,
+          goalApiLastSyncAt: new Date(),
+          goalApiStatus: item.providerStatus,
+        };
+        if (homeScore !== undefined) matchDoc.homeScore = homeScore;
+        if (awayScore !== undefined) matchDoc.awayScore = awayScore;
+        if (result !== undefined) matchDoc.result = result;
+
+        await this.matchModel.create(matchDoc);
+        imported++;
+      } catch (e) {
+        this.logger.error(`Failed to import fixture ${item.goalApiFixtureId}: ${e}`);
+        skipped++;
+      }
+    }
+
+    return { imported, skipped };
   }
 }

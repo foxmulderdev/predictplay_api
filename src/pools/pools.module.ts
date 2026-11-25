@@ -21,6 +21,11 @@ import { PoolPlayerTreasury, PoolPlayerTreasurySchema } from './schemas/pool-pla
 import { PoolTreasuryController } from './pool-treasury.controller.js';
 import { PoolTreasuryService } from './pool-treasury.service.js';
 import { User, UserSchema } from '../users/schemas/user.schema.js';
+import { Team, TeamSchema } from '../teams/schemas/team.schema.js';
+import { PoolPlayoff, PoolPlayoffSchema } from './schemas/pool-playoff.schema.js';
+import { PoolPlayoffSlot, PoolPlayoffSlotSchema } from './schemas/pool-playoff-slot.schema.js';
+import { PoolPlayoffController } from './pool-playoff.controller.js';
+import { PoolPlayoffService } from './pool-playoff.service.js';
 
 @Module({
   imports: [
@@ -40,10 +45,13 @@ import { User, UserSchema } from '../users/schemas/user.schema.js';
       { name: PoolRoundTreasury.name, schema: PoolRoundTreasurySchema },
       { name: PoolPlayerTreasury.name, schema: PoolPlayerTreasurySchema },
       { name: User.name, schema: UserSchema },
+      { name: Team.name, schema: TeamSchema },
+      { name: PoolPlayoff.name, schema: PoolPlayoffSchema },
+      { name: PoolPlayoffSlot.name, schema: PoolPlayoffSlotSchema },
     ]),
   ],
-  controllers: [PoolsController, PoolInvitesController, PoolTreasuryController],
-  providers: [PoolsService, PoolInvitesService, PoolTreasuryService],
-  exports: [PoolsService, PoolTreasuryService],
+  controllers: [PoolsController, PoolInvitesController, PoolTreasuryController, PoolPlayoffController],
+  providers: [PoolsService, PoolInvitesService, PoolTreasuryService, PoolPlayoffService],
+  exports: [PoolsService, PoolTreasuryService, PoolPlayoffService],
 })
 export class PoolsModule {}

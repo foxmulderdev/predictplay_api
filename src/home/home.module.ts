@@ -11,5 +11,7 @@ import { Prediction, PredictionSchema } from '../predictions/schemas/prediction.
 import { HomeController } from './home.controller.js';
 import { HomeService } from './home.service.js';
 import { PoolsModule } from '../pools/pools.module.js';
-@Module({ imports:[AuthModule,PoolsModule,MongooseModule.forFeature([{name:Group.name,schema:GroupSchema},{name:Pool.name,schema:PoolSchema},{name:PoolMember.name,schema:PoolMemberSchema},{name:PoolRound.name,schema:PoolRoundSchema},{name:Round.name,schema:RoundSchema},{name:Match.name,schema:MatchSchema},{name:Prediction.name,schema:PredictionSchema}])],controllers:[HomeController],providers:[HomeService] })
+import { PoolPlayoff, PoolPlayoffSchema } from '../pools/schemas/pool-playoff.schema.js';
+import { PoolPlayoffSlot, PoolPlayoffSlotSchema } from '../pools/schemas/pool-playoff-slot.schema.js';
+@Module({ imports:[AuthModule,PoolsModule,MongooseModule.forFeature([{name:Group.name,schema:GroupSchema},{name:Pool.name,schema:PoolSchema},{name:PoolMember.name,schema:PoolMemberSchema},{name:PoolRound.name,schema:PoolRoundSchema},{name:Round.name,schema:RoundSchema},{name:Match.name,schema:MatchSchema},{name:Prediction.name,schema:PredictionSchema},{name:PoolPlayoff.name,schema:PoolPlayoffSchema},{name:PoolPlayoffSlot.name,schema:PoolPlayoffSlotSchema}])],controllers:[HomeController],providers:[HomeService] })
 export class HomeModule {}

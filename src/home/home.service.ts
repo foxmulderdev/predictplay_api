@@ -9,19 +9,33 @@ import { Round } from '../rounds/schemas/round.schema.js';
 import { Match, MatchStatus } from '../matches/schemas/match.schema.js';
 import { Prediction } from '../predictions/schemas/prediction.schema.js';
 import { PoolsService } from '../pools/pools.service.js';
+import { PoolPlayoff } from '../pools/schemas/pool-playoff.schema.js';
+import { PoolPlayoffSlot } from '../pools/schemas/pool-playoff-slot.schema.js';
 @Injectable()
 export class HomeService {
- constructor(@InjectModel(Group.name) private groups:Model<Group>,@InjectModel(Pool.name) private pools:Model<Pool>,@InjectModel(PoolMember.name) private members:Model<PoolMember>,@InjectModel(PoolRound.name) private links:Model<PoolRound>,@InjectModel(Round.name) private rounds:Model<Round>,@InjectModel(Match.name) private matches:Model<Match>,@InjectModel(Prediction.name) private predictions:Model<Prediction>, private readonly poolStandings:PoolsService) {}
+ constructor(@InjectModel(Group.name) private groups:Model<Group>,@InjectModel(Pool.name) private pools:Model<Pool>,@InjectModel(PoolMember.name) private members:Model<PoolMember>,@InjectModel(PoolRound.name) private links:Model<PoolRound>,@InjectModel(Round.name) private rounds:Model<Round>,@InjectModel(Match.name) private matches:Model<Match>,@InjectModel(Prediction.name) private predictions:Model<Prediction>,@InjectModel(PoolPlayoff.name) private playoffs:Model<PoolPlayoff>,@InjectModel(PoolPlayoffSlot.name) private playoffSlots:Model<PoolPlayoffSlot>, private readonly poolStandings:PoolsService) {}
  async get(userId:string){
   const uid=new Types.ObjectId(userId); const own=await this.members.find({userId:uid}).select('poolId').lean().exec(); const ids=own.map(x=>x.poolId);
   if(!ids.length)return {summary:{activePools:0,pendingRounds:0,pendingPredictions:0},pools:[],lastChampion:null};
   const [pools,links]=await Promise.all([this.pools.find({_id:{$in:ids}}).lean().exec(),this.links.find({poolId:{$in:ids}}).select('poolId roundId').lean().exec()]);
   const [groups,rounds]=await Promise.all([this.groups.find({_id:{$in:pools.map(p=>p.groupId)}}).select('_id name').lean().exec(),this.rounds.find({_id:{$in:links.map(x=>x.roundId)}}).lean().exec()]);
   const matches=rounds.length?await this.matches.find({roundId:{$in:rounds.map(r=>r._id)}}).lean().exec():[];
-  const [preds, allMembers]=await Promise.all([
+  const [preds, allMembers, playoffs, playoffSlots]=await Promise.all([
    matches.length?this.predictions.find({poolId:{$in:ids},matchId:{$in:matches.map(m=>m._id)}}).lean().exec():Promise.resolve([]),
    this.members.find({poolId:{$in:ids}}).select('poolId userId').lean().exec(),
+   this.playoffs.find({poolId:{$in:ids}}).lean().exec(),
+   this.playoffSlots.find({poolId:{$in:ids},userId:{$ne:null}}).select('poolId userId').lean().exec(),
   ]);
+  const playoffByPoolId = new Map(playoffs.map(pf => [pf.poolId.toString(), pf]));
+  const occupiedCountByPoolId = new Map<string, number>();
+  const joinedPlayoffPools = new Set<string>();
+  for (const slot of playoffSlots) {
+   const pid = slot.poolId.toString();
+   occupiedCountByPoolId.set(pid, (occupiedCountByPoolId.get(pid) ?? 0) + 1);
+   if (slot.userId?.equals(uid)) {
+    joinedPlayoffPools.add(pid);
+   }
+  }
   const poolById = new Map(pools.map(pool => [pool._id.toString(), pool]));
   const roundById = new Map(rounds.map(round => [round._id.toString(), round]));
   const matchesByRound = new Map<string, typeof matches>();
@@ -73,7 +87,7 @@ export class HomeService {
   } : null;
   const gm=new Map(groups.map(g=>[g._id.toString(),g])), rm=new Map(rounds.map(r=>[r._id.toString(),r])), mm=new Map<string,any[]>(), lm=new Map<string,any[]>(), pm=new Map(preds.map(p=>[`${p.poolId}:${p.matchId}:${p.userId}`,p]));
   for(const m of matches){const k=m.roundId.toString();mm.set(k,[...(mm.get(k)??[]),m]);} for(const l of links){const k=l.poolId.toString();lm.set(k,[...(lm.get(k)??[]),l]);}
-  const now=new Date(); const out=pools.map(p=>{const xs=(lm.get(p._id.toString())??[]).map(l=>{const r=rm.get(l.roundId.toString());return r?{round:r,matches:mm.get(r._id.toString())??[]}:null}).filter((x):x is {round:any,matches:any[]}=>!!x&&x.matches.length>0);const cur=this.current(xs,now);const progress=cur?this.progress(cur.matches,p._id,uid,pm,now,p.status):null;return {poolId:p._id.toString(),poolName:p.name,poolStatus:p.status,group:gm.get(p.groupId.toString())?{id:p.groupId.toString(),name:gm.get(p.groupId.toString())!.name}:null,currentRound:cur?{id:cur.round._id.toString(),number:cur.round.number,name:cur.round.name,...progress}:null,recentResult:this.recent(xs,cur?.round.number,p._id,uid,pm,allMembers)};});
+  const now=new Date(); const out=pools.map(p=>{const pid=p._id.toString();const xs=(lm.get(pid)??[]).map(l=>{const r=rm.get(l.roundId.toString());return r?{round:r,matches:mm.get(r._id.toString())??[]}:null}).filter((x):x is {round:any,matches:any[]}=>!!x&&x.matches.length>0);const cur=this.current(xs,now);const progress=cur?this.progress(cur.matches,p._id,uid,pm,now,p.status):null;const pf=playoffByPoolId.get(pid);return {poolId:pid,poolName:p.name,poolStatus:p.status,group:gm.get(p.groupId.toString())?{id:p.groupId.toString(),name:gm.get(p.groupId.toString())!.name}:null,currentRound:cur?{id:cur.round._id.toString(),number:cur.round.number,name:cur.round.name,...progress}:null,recentResult:this.recent(xs,cur?.round.number,p._id,uid,pm,allMembers),playoff:pf?{configured:true,status:pf.status,totalTeams:pf.totalTeams,occupiedCount:occupiedCountByPoolId.get(pid)??0,entryFee:pf.entryFee,hasJoined:joinedPlayoffPools.has(pid)}:null};});
   out.sort((a,b)=>{if(a.poolStatus!==b.poolStatus)return a.poolStatus==='active'?-1:1;return (a.currentRound?.nextKickoffAt?.getTime()??Infinity)-(b.currentRound?.nextKickoffAt?.getTime()??Infinity);});const active=out.filter(x=>x.poolStatus==='active');return {summary:{activePools:active.length,pendingRounds:active.filter(x=>(x.currentRound?.pendingPredictions??0)>0).length,pendingPredictions:active.reduce((n,x)=>n+(x.currentRound?.pendingPredictions??0),0)},pools:out,lastChampion};
  }
  private current(xs:{round:any,matches:any[]}[],now:Date){

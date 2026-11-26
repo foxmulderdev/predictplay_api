@@ -1,10 +1,11 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { AuthModule } from '../auth/auth.module.js';
 import { MatchesModule } from '../matches/matches.module.js';
 import { Match, MatchSchema } from '../matches/schemas/match.schema.js';
 import { RoundsModule } from '../rounds/rounds.module.js';
 import { SeasonsModule } from '../seasons/seasons.module.js';
+import { PoolsModule } from '../pools/pools.module.js';
 import { Team, TeamSchema } from '../teams/schemas/team.schema.js';
 import { Season, SeasonSchema } from '../seasons/schemas/season.schema.js';
 import { FootballSyncController } from './football-sync.controller.js';
@@ -19,6 +20,7 @@ import { FootballSyncState, FootballSyncStateSchema } from './schemas/football-s
     MatchesModule,
     RoundsModule,
     SeasonsModule,
+    forwardRef(() => PoolsModule),
     MongooseModule.forFeature([
       { name: Match.name, schema: MatchSchema },
       { name: Team.name, schema: TeamSchema },
@@ -28,6 +30,6 @@ import { FootballSyncState, FootballSyncStateSchema } from './schemas/football-s
   ],
   controllers: [FootballSyncController],
   providers: [FootballSyncCronGuard, FootballSyncService, GoalApiService],
-  exports: [FootballSyncService],
+  exports: [FootballSyncService, GoalApiService],
 })
 export class FootballSyncModule {}

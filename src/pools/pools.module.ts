@@ -1,8 +1,9 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { AuthModule } from '../auth/auth.module.js';
 import { GroupsModule } from '../groups/groups.module.js';
 import { SeasonsModule } from '../seasons/seasons.module.js';
+import { FootballSyncModule } from '../football-sync/football-sync.module.js';
 import { PoolsController } from './pools.controller.js';
 import { PoolsService } from './pools.service.js';
 import { Pool, PoolSchema } from './schemas/pool.schema.js';
@@ -24,6 +25,7 @@ import { User, UserSchema } from '../users/schemas/user.schema.js';
 import { Team, TeamSchema } from '../teams/schemas/team.schema.js';
 import { PoolPlayoff, PoolPlayoffSchema } from './schemas/pool-playoff.schema.js';
 import { PoolPlayoffSlot, PoolPlayoffSlotSchema } from './schemas/pool-playoff-slot.schema.js';
+import { PoolPlayoffMatch, PoolPlayoffMatchSchema } from './schemas/pool-playoff-match.schema.js';
 import { PoolPlayoffController } from './pool-playoff.controller.js';
 import { PoolPlayoffService } from './pool-playoff.service.js';
 
@@ -32,6 +34,7 @@ import { PoolPlayoffService } from './pool-playoff.service.js';
     AuthModule,
     GroupsModule,
     SeasonsModule,
+    forwardRef(() => FootballSyncModule),
     MongooseModule.forFeature([
       { name: Pool.name, schema: PoolSchema },
       { name: PoolMember.name, schema: PoolMemberSchema },
@@ -48,6 +51,7 @@ import { PoolPlayoffService } from './pool-playoff.service.js';
       { name: Team.name, schema: TeamSchema },
       { name: PoolPlayoff.name, schema: PoolPlayoffSchema },
       { name: PoolPlayoffSlot.name, schema: PoolPlayoffSlotSchema },
+      { name: PoolPlayoffMatch.name, schema: PoolPlayoffMatchSchema },
     ]),
   ],
   controllers: [PoolsController, PoolInvitesController, PoolTreasuryController, PoolPlayoffController],

@@ -5,6 +5,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Req,
   UseGuards,
   ValidationPipe,
@@ -15,6 +16,9 @@ import { PoolPlayoffService } from './pool-playoff.service.js';
 import { CreatePoolPlayoffDto } from './dto/create-pool-playoff.dto.js';
 import { UpdatePlayoffSlotPaymentDto } from './dto/update-playoff-slot-payment.dto.js';
 import { UpdatePoolPlayoffFeeDto } from './dto/update-pool-playoff-fee.dto.js';
+import { UpdatePoolPlayoffRoundsDto } from './dto/update-pool-playoff-rounds.dto.js';
+import { ResolvePlayoffFinalDto } from './dto/resolve-playoff-final.dto.js';
+import { UpsertPlayoffLegDto } from './dto/upsert-playoff-leg.dto.js';
 
 @Controller('pools/:poolId/playoff')
 @UseGuards(AuthGuard)
@@ -27,6 +31,14 @@ export class PoolPlayoffController {
     @Param('poolId') poolId: string,
   ) {
     return this.playoffService.getPlayoff(req.user, poolId);
+  }
+
+  @Post('sync')
+  syncPlayoff(
+    @Req() req: AuthenticatedRequest,
+    @Param('poolId') poolId: string,
+  ) {
+    return this.playoffService.syncAndGetPlayoff(req.user, poolId);
   }
 
   @Post()
@@ -66,5 +78,35 @@ export class PoolPlayoffController {
     dto: UpdatePoolPlayoffFeeDto,
   ) {
     return this.playoffService.updateEntryFee(req.user, poolId, dto);
+  }
+
+  @Patch('rounds')
+  updateRounds(
+    @Req() req: AuthenticatedRequest,
+    @Param('poolId') poolId: string,
+    @Body(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }))
+    dto: UpdatePoolPlayoffRoundsDto,
+  ) {
+    return this.playoffService.updateRounds(req.user, poolId, dto);
+  }
+
+  @Patch('final/winner')
+  resolveFinalWinner(
+    @Req() req: AuthenticatedRequest,
+    @Param('poolId') poolId: string,
+    @Body(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }))
+    dto: ResolvePlayoffFinalDto,
+  ) {
+    return this.playoffService.resolveFinalWinner(req.user, poolId, dto);
+  }
+
+  @Put('matches')
+  upsertMatchLeg(
+    @Req() req: AuthenticatedRequest,
+    @Param('poolId') poolId: string,
+    @Body(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }))
+    dto: UpsertPlayoffLegDto,
+  ) {
+    return this.playoffService.upsertMatchLeg(req.user, poolId, dto);
   }
 }

@@ -5,11 +5,13 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { isObjectIdOrHexString, Model, Types } from 'mongoose';
 import { Pool } from './schemas/pool.schema.js';
 import type { PoolDocument } from './schemas/pool.schema.js';
 import { PoolMember } from './schemas/pool-member.schema.js';
+import { PoolRound } from './schemas/pool-round.schema.js';
 import {
   PoolPlayoff,
   PoolPlayoffStatus,
@@ -17,6 +19,7 @@ import {
 import type { PoolPlayoffDocument } from './schemas/pool-playoff.schema.js';
 import { PoolPlayoffSlot } from './schemas/pool-playoff-slot.schema.js';
 import type { PoolPlayoffSlotDocument } from './schemas/pool-playoff-slot.schema.js';
+import { PoolPlayoffMatch } from './schemas/pool-playoff-match.schema.js';
 import { GroupMember, GroupRole } from '../groups/schemas/group-member.schema.js';
 import { Team } from '../teams/schemas/team.schema.js';
 import { Round } from '../rounds/schemas/round.schema.js';
@@ -27,6 +30,12 @@ import type { toPublicUser } from '../users/schemas/user.schema.js';
 import { CreatePoolPlayoffDto } from './dto/create-pool-playoff.dto.js';
 import { UpdatePlayoffSlotPaymentDto } from './dto/update-playoff-slot-payment.dto.js';
 import { UpdatePoolPlayoffFeeDto } from './dto/update-pool-playoff-fee.dto.js';
+import { UpdatePoolPlayoffRoundsDto } from './dto/update-pool-playoff-rounds.dto.js';
+import { ResolvePlayoffFinalDto } from './dto/resolve-playoff-final.dto.js';
+import { UpsertPlayoffLegDto } from './dto/upsert-playoff-leg.dto.js';
+import { GoalApiService } from '../football-sync/goal-api.service.js';
+import type { GoalFixture } from '../football-sync/goal-api.service.js';
+import { buildLigaMxBracket } from './playoff-bracket.helper.js';
 
 type AuthenticatedUser = ReturnType<typeof toPublicUser>;
 
@@ -62,6 +71,7 @@ export interface PlayoffPaymentParticipantView {
 export interface PlayoffLegMatchView {
   id: string;
   roundId: string;
+  legNumber: 1 | 2;
   homeTeamId: string;
   awayTeamId: string;
   kickoffAt: Date;
@@ -86,6 +96,7 @@ export interface PlayoffBracketTie {
   legs: PlayoffLegMatchView[];
   winnerTeamId: string | null;
   isTiedOnAggregate: boolean;
+  decidedBy: 'aggregate' | 'seed' | 'penalties' | null;
 }
 
 export interface PlayoffBracketRound {
@@ -119,13 +130,17 @@ export class PoolPlayoffService {
   constructor(
     @InjectModel(Pool.name) private readonly poolModel: Model<Pool>,
     @InjectModel(PoolMember.name) private readonly poolMemberModel: Model<PoolMember>,
+    @InjectModel(PoolRound.name) private readonly poolRoundModel: Model<PoolRound>,
     @InjectModel(GroupMember.name) private readonly groupMemberModel: Model<GroupMember>,
     @InjectModel(PoolPlayoff.name) private readonly playoffModel: Model<PoolPlayoff>,
     @InjectModel(PoolPlayoffSlot.name) private readonly slotModel: Model<PoolPlayoffSlot>,
+    @InjectModel(PoolPlayoffMatch.name) private readonly playoffMatchModel: Model<PoolPlayoffMatch>,
     @InjectModel(Team.name) private readonly teamModel: Model<Team>,
     @InjectModel(Round.name) private readonly roundModel: Model<Round>,
     @InjectModel(Match.name) private readonly matchModel: Model<Match>,
     @InjectModel(User.name) private readonly userModel: Model<User>,
+    private readonly goalApiService: GoalApiService,
+    private readonly configService: ConfigService,
   ) {}
 
   private toObjectId(id: string, label: string): Types.ObjectId {
@@ -182,6 +197,9 @@ export class PoolPlayoffService {
   }
 
   private buildInitialSeedOrder(totalTeams: number): number[] {
+    if (totalTeams === 8) {
+      return [1, 8, 4, 5, 3, 6, 2, 7];
+    }
     let order = [1, 2];
     while (order.length < totalTeams) {
       const nextSum = order.length * 2 + 1;
@@ -296,6 +314,205 @@ export class PoolPlayoffService {
     }
 
     return this.buildPlayoffResponse(playoff, user.id, isManager);
+  }
+
+  private normalizeTeamName(value: string): string {
+    return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  }
+
+  private mapGoalStatus(fixture: GoalFixture): {
+    status: MatchStatus;
+    homeScore?: number;
+    awayScore?: number;
+  } {
+    const status = fixture.status.trim().toUpperCase();
+    if (['FINISHED', 'FT', 'AET', 'PEN', 'AFTER_ET', 'AFTER_PEN'].includes(status)) {
+      if (fixture.homeScore !== null && fixture.awayScore !== null) {
+        return { status: MatchStatus.Finished, homeScore: fixture.homeScore, awayScore: fixture.awayScore };
+      }
+    }
+    if (
+      ['LIVE', 'IN_PLAY', 'IN_PROGRESS', 'FIRST_HALF', 'HALF_TIME', 'SECOND_HALF', 'EXTRA_TIME', 'PENALTIES'].includes(
+        status,
+      )
+    ) {
+      return {
+        status: MatchStatus.InProgress,
+        homeScore: fixture.homeScore ?? 0,
+        awayScore: fixture.awayScore ?? 0,
+      };
+    }
+    return {
+      status: MatchStatus.Scheduled,
+      ...(fixture.homeScore !== null ? { homeScore: fixture.homeScore } : {}),
+      ...(fixture.awayScore !== null ? { awayScore: fixture.awayScore } : {}),
+    };
+  }
+
+  async syncAllActivePlayoffs(): Promise<number> {
+    const activePlayoffs = await this.playoffModel
+      .find({ status: PoolPlayoffStatus.Locked })
+      .exec();
+    for (const playoff of activePlayoffs) {
+      await this.syncPlayoffMatches(playoff);
+    }
+    return activePlayoffs.length;
+  }
+
+  async syncAndGetPlayoff(user: AuthenticatedUser, poolId: string): Promise<PoolPlayoffResponse> {
+    const pool = await this.findPoolOrThrow(poolId);
+    const isManager = await this.requirePoolMemberOrManager(user, pool);
+
+    const playoff = await this.playoffModel.findOne({ poolId: pool._id }).exec();
+    if (!playoff) {
+      return { configured: false, playoff: null };
+    }
+
+    await this.syncPlayoffMatches(playoff);
+
+    return this.buildPlayoffResponse(playoff, user.id, isManager);
+  }
+
+  private async syncPlayoffMatches(playoff: PoolPlayoffDocument): Promise<void> {
+    const leagueId = this.configService.get<string>('GOAL_API_LEAGUE_ID')?.trim();
+    if (!leagueId || playoff.status === PoolPlayoffStatus.Open) {
+      return;
+    }
+
+    const slots = await this.slotModel.find({ playoffId: playoff._id }).lean().exec();
+    const teamIds = slots.map((slot) => slot.teamId);
+    const [teams, existingMatches] = await Promise.all([
+      this.teamModel
+        .find({ _id: { $in: teamIds } })
+        .select('_id name shortName goalApiName')
+        .lean()
+        .exec(),
+      this.playoffMatchModel
+        .find({ playoffId: playoff._id })
+        .sort({ kickoffAt: 1 })
+        .lean()
+        .exec(),
+    ]);
+
+    const teamByNormalizedName = new Map<string, Types.ObjectId>();
+    const slotViews: PlayoffSlotView[] = slots.map((slot) => {
+      const team = teams.find((t) => t._id.equals(slot.teamId));
+      return {
+        id: slot._id.toString(),
+        seed: slot.seed,
+        team: {
+          id: slot.teamId.toString(),
+          name: team?.name ?? 'Equipo',
+          shortName: team?.shortName,
+        },
+        user: null,
+        paid: slot.paid,
+      };
+    });
+
+    for (const team of teams) {
+      teamByNormalizedName.set(this.normalizeTeamName(team.name), team._id);
+      if (team.goalApiName) {
+        teamByNormalizedName.set(this.normalizeTeamName(team.goalApiName), team._id);
+      }
+      if (team.shortName) {
+        teamByNormalizedName.set(this.normalizeTeamName(team.shortName), team._id);
+      }
+    }
+
+    const bracket = buildLigaMxBracket(playoff.totalTeams, slotViews, existingMatches);
+    const activeTies: Array<{ roundIndex: number; teamAId: string; teamBId: string }> = [];
+    for (const round of bracket) {
+      for (const tie of round.ties) {
+        if (tie.teamA && tie.teamB) {
+          activeTies.push({
+            roundIndex: round.roundIndex,
+            teamAId: tie.teamA.team.id,
+            teamBId: tie.teamB.team.id,
+          });
+        }
+      }
+    }
+
+    if (activeTies.length === 0) {
+      return;
+    }
+
+    const regularPoolRounds = await this.poolRoundModel
+      .find({ poolId: playoff.poolId })
+      .select('roundId')
+      .lean()
+      .exec();
+    const regularRoundIds = regularPoolRounds.map((item) => item.roundId);
+    const lastRegularMatch = regularRoundIds.length
+      ? await this.matchModel
+          .findOne({ roundId: { $in: regularRoundIds } })
+          .sort({ kickoffAt: -1 })
+          .select('kickoffAt')
+          .lean()
+          .exec()
+      : null;
+
+    const minKickoffAt = lastRegularMatch?.kickoffAt
+      ? new Date(lastRegularMatch.kickoffAt.getTime() + 6 * 3_600_000)
+      : new Date(playoff.createdAt.getTime() - 2 * 86_400_000);
+
+    await this.playoffMatchModel
+      .deleteMany({
+        playoffId: playoff._id,
+        goalApiFixtureId: { $exists: true, $ne: null },
+        kickoffAt: { $lte: minKickoffAt },
+      })
+      .exec();
+
+    const goalResponse = await this.goalApiService.fixtures(leagueId, minKickoffAt);
+
+    for (const fixture of goalResponse.fixtures) {
+      if (!fixture.homeTeamName || !fixture.awayTeamName || !fixture.kickoffAt) {
+        continue;
+      }
+      if (fixture.kickoffAt <= minKickoffAt) {
+        continue;
+      }
+      const homeId = teamByNormalizedName.get(this.normalizeTeamName(fixture.homeTeamName));
+      const awayId = teamByNormalizedName.get(this.normalizeTeamName(fixture.awayTeamName));
+      if (!homeId || !awayId) {
+        continue;
+      }
+
+      const homeStr = homeId.toString();
+      const awayStr = awayId.toString();
+      const matchedTie = activeTies.find(
+        (tie) =>
+          (tie.teamAId === homeStr && tie.teamBId === awayStr) ||
+          (tie.teamAId === awayStr && tie.teamBId === homeStr),
+      );
+      if (!matchedTie) {
+        continue;
+      }
+
+      const mapped = this.mapGoalStatus(fixture);
+      const legNumber: 1 | 2 = homeStr === matchedTie.teamBId ? 1 : 2;
+      await this.playoffMatchModel
+        .findOneAndUpdate(
+          { playoffId: playoff._id, goalApiFixtureId: fixture.id },
+          {
+            $set: {
+              playoffId: playoff._id,
+              roundIndex: matchedTie.roundIndex,
+              legNumber,
+              homeTeamId: homeId,
+              awayTeamId: awayId,
+              kickoffAt: fixture.kickoffAt,
+              status: mapped.status,
+              ...(typeof mapped.homeScore === 'number' ? { homeScore: mapped.homeScore } : {}),
+              ...(typeof mapped.awayScore === 'number' ? { awayScore: mapped.awayScore } : {}),
+            },
+          },
+          { upsert: true, new: true },
+        )
+        .exec();
+    }
   }
 
   async drawTeam(user: AuthenticatedUser, poolId: string): Promise<PoolPlayoffResponse> {
@@ -443,6 +660,38 @@ export class PoolPlayoffService {
     return this.buildPlayoffResponse(playoff, user.id, true);
   }
 
+  async updateRounds(
+    user: AuthenticatedUser,
+    poolId: string,
+    dto: UpdatePoolPlayoffRoundsDto,
+  ): Promise<PoolPlayoffResponse> {
+    const pool = await this.findPoolOrThrow(poolId);
+    const isManager = await this.isPoolManager(user, pool);
+    if (!isManager) {
+      throw new ForbiddenException('Only the pool owner or admin can update playoff rounds.');
+    }
+
+    const playoff = await this.playoffModel.findOne({ poolId: pool._id }).exec();
+    if (!playoff) {
+      throw new NotFoundException('Playoff not found.');
+    }
+
+    const roundObjectIds = dto.roundIds.map((id) => this.toObjectId(id, 'roundId'));
+    if (roundObjectIds.length > 0) {
+      const roundsCount = await this.roundModel
+        .countDocuments({ _id: { $in: roundObjectIds }, seasonId: pool.seasonId })
+        .exec();
+      if (roundsCount !== roundObjectIds.length) {
+        throw new BadRequestException('One or more rounds do not belong to the pool season.');
+      }
+    }
+
+    playoff.roundIds = roundObjectIds;
+    await playoff.save();
+
+    return this.buildPlayoffResponse(playoff, user.id, true);
+  }
+
   private async buildPlayoffResponse(
     playoff: PoolPlayoffDocument,
     currentUserId: string,
@@ -555,130 +804,142 @@ export class PoolPlayoffService {
     };
   }
 
+  async resolveFinalWinner(
+    user: AuthenticatedUser,
+    poolId: string,
+    dto: ResolvePlayoffFinalDto,
+  ): Promise<PoolPlayoffResponse> {
+    const pool = await this.findPoolOrThrow(poolId);
+    const isManager = await this.isPoolManager(user, pool);
+    if (!isManager) {
+      throw new ForbiddenException('Only the pool owner or admin can resolve the playoff final.');
+    }
+
+    const playoff = await this.playoffModel.findOne({ poolId: pool._id }).exec();
+    if (!playoff) {
+      throw new NotFoundException('Playoff not found.');
+    }
+
+    const current = await this.buildPlayoffResponse(playoff, user.id, true);
+    const bracket = current.playoff?.bracket ?? [];
+    const finalRound = bracket[bracket.length - 1];
+    const finalTie = finalRound?.ties[0];
+    if (!finalTie || !finalTie.teamA || !finalTie.teamB) {
+      throw new BadRequestException('Finalists are not defined yet.');
+    }
+    if (
+      dto.winnerTeamId !== finalTie.teamA.team.id &&
+      dto.winnerTeamId !== finalTie.teamB.team.id
+    ) {
+      throw new BadRequestException('Selected winner is not a finalist.');
+    }
+
+    const winnerObjectId = this.toObjectId(dto.winnerTeamId, 'winnerTeamId');
+    const lastLeg = finalTie.legs[finalTie.legs.length - 1];
+    if (!lastLeg) {
+      throw new BadRequestException('Final matches have not been recorded yet.');
+    }
+
+    await this.playoffMatchModel
+      .updateOne(
+        { _id: this.toObjectId(lastLeg.id, 'matchId'), playoffId: playoff._id },
+        { $set: { penaltyWinnerTeamId: winnerObjectId } },
+      )
+      .exec();
+
+    return this.buildPlayoffResponse(playoff, user.id, true);
+  }
+
+  async upsertMatchLeg(
+    user: AuthenticatedUser,
+    poolId: string,
+    dto: UpsertPlayoffLegDto,
+  ): Promise<PoolPlayoffResponse> {
+    const pool = await this.findPoolOrThrow(poolId);
+    const isManager = await this.isPoolManager(user, pool);
+    if (!isManager) {
+      throw new ForbiddenException('Only the pool owner or admin can manage playoff matches.');
+    }
+
+    const playoff = await this.playoffModel.findOne({ poolId: pool._id }).exec();
+    if (!playoff) {
+      throw new NotFoundException('Playoff not found.');
+    }
+
+    if (dto.homeTeamId === dto.awayTeamId) {
+      throw new BadRequestException('Home and away teams must be different.');
+    }
+
+    const homeTeamObjectId = this.toObjectId(dto.homeTeamId, 'homeTeamId');
+    const awayTeamObjectId = this.toObjectId(dto.awayTeamId, 'awayTeamId');
+
+    const matchingSlots = await this.slotModel
+      .countDocuments({
+        playoffId: playoff._id,
+        teamId: { $in: [homeTeamObjectId, awayTeamObjectId] },
+      })
+      .exec();
+    if (matchingSlots !== 2) {
+      throw new BadRequestException('Both teams must belong to this playoff.');
+    }
+
+    const existing = await this.playoffMatchModel
+      .findOne({
+        playoffId: playoff._id,
+        roundIndex: dto.roundIndex,
+        legNumber: dto.legNumber,
+        $or: [
+          { homeTeamId: homeTeamObjectId, awayTeamId: awayTeamObjectId },
+          { homeTeamId: awayTeamObjectId, awayTeamId: homeTeamObjectId },
+        ],
+      })
+      .exec();
+
+    const kickoffAt = dto.kickoffAt ? new Date(dto.kickoffAt) : existing?.kickoffAt ?? new Date();
+
+    if (existing) {
+      existing.homeTeamId = homeTeamObjectId;
+      existing.awayTeamId = awayTeamObjectId;
+      existing.kickoffAt = kickoffAt;
+      existing.homeScore = dto.homeScore;
+      existing.awayScore = dto.awayScore;
+      existing.status = dto.status;
+      await existing.save();
+    } else {
+      await this.playoffMatchModel.create({
+        playoffId: playoff._id,
+        roundIndex: dto.roundIndex,
+        legNumber: dto.legNumber,
+        homeTeamId: homeTeamObjectId,
+        awayTeamId: awayTeamObjectId,
+        kickoffAt,
+        homeScore: dto.homeScore,
+        awayScore: dto.awayScore,
+        status: dto.status,
+      });
+    }
+
+    return this.buildPlayoffResponse(playoff, user.id, true);
+  }
+
   private async buildBracket(
     playoff: PoolPlayoffDocument,
     slotViews: PlayoffSlotView[],
   ): Promise<PlayoffBracketRound[]> {
-    const matches =
-      playoff.roundIds.length > 0
-        ? await this.matchModel
-            .find({ roundId: { $in: playoff.roundIds } })
-            .sort({ kickoffAt: 1 })
-            .lean()
-            .exec()
-        : [];
-
-    const slotBySeed = new Map(slotViews.map((slot) => [slot.seed, slot]));
-    const slotByTeamId = new Map(slotViews.map((slot) => [slot.team.id, slot]));
-
-    const seedOrder = this.buildInitialSeedOrder(playoff.totalTeams);
-    const rounds: PlayoffBracketRound[] = [];
-
-    let currentParticipants: Array<PlayoffSlotView | null> = seedOrder.map(
-      (seed) => slotBySeed.get(seed) ?? null,
-    );
-
-    let roundIndex = 0;
-    while (currentParticipants.length >= 2) {
-      const roundName = this.getRoundLabel(currentParticipants.length, roundIndex);
-      const ties: PlayoffBracketTie[] = [];
-      const nextParticipants: Array<PlayoffSlotView | null> = [];
-
-      for (let i = 0; i < currentParticipants.length; i += 2) {
-        const slotA = currentParticipants[i];
-        const slotB = currentParticipants[i + 1];
-
-        const tieMatches =
-          slotA && slotB
-            ? matches.filter(
-                (match) =>
-                  match.status !== MatchStatus.Cancelled &&
-                  ((match.homeTeamId.toString() === slotA.team.id &&
-                    match.awayTeamId.toString() === slotB.team.id) ||
-                    (match.homeTeamId.toString() === slotB.team.id &&
-                      match.awayTeamId.toString() === slotA.team.id)),
-              )
-            : [];
-
-        const legs: PlayoffLegMatchView[] = tieMatches.slice(0, 2).map((match) => ({
-          id: match._id.toString(),
-          roundId: match.roundId.toString(),
-          homeTeamId: match.homeTeamId.toString(),
-          awayTeamId: match.awayTeamId.toString(),
-          kickoffAt: match.kickoffAt,
-          homeScore: match.homeScore,
-          awayScore: match.awayScore,
-          status: match.status,
-        }));
-
-        let scoreA = 0;
-        let scoreB = 0;
-        for (const leg of legs) {
-          if (typeof leg.homeScore !== 'number' || typeof leg.awayScore !== 'number') {
-            continue;
-          }
-          if (slotA && leg.homeTeamId === slotA.team.id) {
-            scoreA += leg.homeScore;
-            scoreB += leg.awayScore;
-          } else if (slotA && leg.awayTeamId === slotA.team.id) {
-            scoreA += leg.awayScore;
-            scoreB += leg.homeScore;
-          }
-        }
-
-        const twoLegsFinished =
-          legs.length === 2 && legs.every((leg) => leg.status === MatchStatus.Finished);
-
-        let winnerTeamId: string | null = null;
-        let isTiedOnAggregate = false;
-        if (twoLegsFinished && slotA && slotB) {
-          if (scoreA > scoreB) {
-            winnerTeamId = slotA.team.id;
-          } else if (scoreB > scoreA) {
-            winnerTeamId = slotB.team.id;
-          } else {
-            isTiedOnAggregate = true;
-          }
-        }
-
-        ties.push({
-          tieId: `r${roundIndex}-t${i / 2}`,
-          roundIndex,
-          roundName,
-          teamA: slotA
-            ? {
-                seed: slotA.seed,
-                team: slotA.team,
-                user: slotA.user,
-                aggregateScore: scoreA,
-              }
-            : null,
-          teamB: slotB
-            ? {
-                seed: slotB.seed,
-                team: slotB.team,
-                user: slotB.user,
-                aggregateScore: scoreB,
-              }
-            : null,
-          legs,
-          winnerTeamId,
-          isTiedOnAggregate,
-        });
-
-        nextParticipants.push(winnerTeamId ? (slotByTeamId.get(winnerTeamId) ?? null) : null);
-      }
-
-      rounds.push({
-        roundIndex,
-        name: roundName,
-        ties,
-      });
-
-      currentParticipants = nextParticipants;
-      roundIndex++;
+    const matches = await this.playoffMatchModel
+      .find({ playoffId: playoff._id })
+      .sort({ kickoffAt: 1 })
+      .lean()
+      .exec();
+    const rounds = buildLigaMxBracket(playoff.totalTeams, slotViews, matches);
+    const finalRound = rounds[rounds.length - 1];
+    const championId = finalRound?.ties[0]?.winnerTeamId;
+    if (championId && playoff.status !== PoolPlayoffStatus.Finished) {
+      await this.playoffModel
+        .updateOne({ _id: playoff._id }, { $set: { status: PoolPlayoffStatus.Finished } })
+        .exec();
+      playoff.status = PoolPlayoffStatus.Finished;
     }
-
     return rounds;
   }
 }

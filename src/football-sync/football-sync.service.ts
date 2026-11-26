@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, forwardRef, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { randomUUID } from 'node:crypto';
@@ -9,6 +9,7 @@ import { Team } from '../teams/schemas/team.schema.js';
 import { Season } from '../seasons/schemas/season.schema.js';
 import { GoalApiService, type GoalFixture } from './goal-api.service.js';
 import { FootballSyncState } from './schemas/football-sync-state.schema.js';
+import { PoolPlayoffService } from '../pools/pool-playoff.service.js';
 import { RoundsService } from '../rounds/rounds.service.js';
 import { SeasonsService } from '../seasons/seasons.service.js';
 import { MatchOutcome } from '../common/match-outcome.js';
@@ -49,6 +50,8 @@ export class FootballSyncService {
     @InjectModel(Team.name) private readonly teams: Model<Team>,
     @InjectModel(Season.name) private readonly seasons: Model<Season>,
     @InjectModel(FootballSyncState.name) private readonly states: Model<FootballSyncState>,
+    @Inject(forwardRef(() => PoolPlayoffService))
+    private readonly poolPlayoffService: PoolPlayoffService,
   ) {}
 
   async run() {
@@ -104,7 +107,8 @@ export class FootballSyncService {
         return { ...summary, skipped: false, reason: 'links_applied' };
       }
       if (!syncEnabled) return { ...summary, skipped: true, reason: 'sync_disabled' };
-      if (!relevant.length) return { ...summary, skipped: true, reason: 'linked_matches_excluded_by_status' };
+      const playoffsSynced = await this.poolPlayoffService.syncAllActivePlayoffs();
+      if (!relevant.length) return { ...summary, playoffsSynced, skipped: playoffsSynced === 0, reason: 'linked_matches_excluded_by_status' };
 
       const response = await this.goal.fixtures(leagueId);
       summary.queried = 1;

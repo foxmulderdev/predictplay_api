@@ -1,10 +1,10 @@
-# AGENTS.md — Tino
+# AGENTS.md — PredictPlay
 
 > Antes de investigar una funcionalidad, consulta [docs/code-map/index.md](docs/code-map/index.md), lee únicamente los documentos relevantes y confirma las rutas con el código actual.
 
 ## 1. Project
 
-Tino is a sports prediction / quiniela application.
+PredictPlay is a sports prediction / quiniela application.
 
 Primary stack:
 
@@ -51,7 +51,7 @@ User
 
 Example:
 
-Tino
+PredictPlay
 → Los Compadres
 → Apertura 2026
 → Jornada 10
@@ -127,7 +127,7 @@ Do NOT include:
 
 Preferred format:
 
-## TINO HANDOFF
+## PREDICTPLAY HANDOFF
 
 Objective:
 <one or two sentences>
@@ -288,7 +288,7 @@ Reuse existing PrimeNG components before creating equivalent infrastructure.
 However:
 Do not make the application look like stock PrimeNG.
 
-Tino has its own visual identity.
+PredictPlay has its own visual identity.
 
 Visual direction:
 - Modern
@@ -299,7 +299,7 @@ Visual direction:
 - Mobile-friendly
 
 Brand:
-Tino
+PredictPlay
 
 Tagline:
 "Pon a prueba tu intuición."
@@ -653,4 +653,4 @@ Before finishing a task verify mentally:
 - Did I avoid unnecessary context usage?
 - Is context still below the handoff threshold?
 
-If context is at or above 75%, perform the TINO HANDOFF procedure instead of continuing substantial work.
+If context is at or above 75%, perform the PREDICTPLAY HANDOFF procedure instead of continuing substantial work.

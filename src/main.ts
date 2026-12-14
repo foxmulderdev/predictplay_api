@@ -46,10 +46,10 @@ async function bootstrap() {
 
   if (config.get<string>('SWAGGER_ENABLED') === 'true') {
     const swaggerConfig = new DocumentBuilder()
-      .setTitle('Tino API')
-      .setDescription('API de Tino - Quinielas')
+      .setTitle('PredictPlay API')
+      .setDescription('API de PredictPlay - Quinielas')
       .setVersion('1.0')
-      .addCookieAuth('tino_session')
+      .addCookieAuth('predictplay_session')
       .build();
     SwaggerModule.setup('api/docs', app, () => SwaggerModule.createDocument(app, swaggerConfig), {
       customSwaggerUiPath: fileURLToPath(new URL('../node_modules/swagger-ui-dist/', import.meta.url)),

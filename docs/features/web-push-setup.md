@@ -23,7 +23,7 @@ Las claves VAPID se generan una vez mediante `web-push.generateVAPIDKeys()`. La 
 
 ## Suscripciones
 
-`POST /api/push/subscriptions`, con el AuthGuard existente (Bearer de Tino o cookie), recibe:
+`POST /api/push/subscriptions`, con el AuthGuard existente (Bearer de PredictPlay o cookie), recibe:
 
 ```json
 {
@@ -49,7 +49,7 @@ Responde `{ "registered": true }`. No recibe userId. Admite varios endpoints por
 ## Pruebas individuales
 
 - `GET /api/pools/:poolId/push/participants`: devuelve únicamente `{ "userIds": ["..."] }` con suscripciones elegibles registradas. Exige admin global o GroupMember owner del grupo de la quiniela, y cruza miembros del grupo y participantes de la Pool.
-- `POST /api/pools/:poolId/participants/:userId/push-test`: sin body, mismos permisos. Verifica pertenencia del destinatario a Group y Pool. Envía solo a ese usuario: título `Tino`, cuerpo `Esta es una notificación de prueba.`. Devuelve `{ "accepted": 1, "attempted": 1 }`; accepted significa aceptación por el proveedor, no entrega confirmada.
+- `POST /api/pools/:poolId/participants/:userId/push-test`: sin body, mismos permisos. Verifica pertenencia del destinatario a Group y Pool. Envía solo a ese usuario: título `PredictPlay`, cuerpo `Esta es una notificación de prueba.`. Devuelve `{ "accepted": 1, "attempted": 1 }`; accepted significa aceptación por el proveedor, no entrega confirmada.
 - Reserva atómica de `lastTestAt` en cada suscripción: máximo un intento cada cinco minutos, compartido entre operadores, quinielas e instancias. Responde 429 si ninguna suscripción puede reservarse; no reintenta fallos ambiguos. No afecta las reservas diarias de PushDelivery.
 - Unicidad de endpointHash evita repetir dispositivos registrados; HTTP 404/410 elimina la suscripción. El frontend refresca la elegibilidad después de cada intento. Sin endpoints ni claves en las respuestas.
 

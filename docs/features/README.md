@@ -1,4 +1,4 @@
-# Especificaciones y Guías de Funcionalidades (Tino API)
+# Especificaciones y Guías de Funcionalidades (PredictPlay API)
 
 Este directorio contiene las especificaciones técnicas, contratos y configuraciones operativas de módulos específicos de la API:
 

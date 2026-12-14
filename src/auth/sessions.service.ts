@@ -10,8 +10,8 @@ import { toPublicUser } from '../users/schemas/user.schema.js';
 import type { UserDocument } from '../users/schemas/user.schema.js';
 import { AuthSession, RefreshToken } from './session.schema.js';
 
-export const SESSION_COOKIE = 'tino_session';
-const REFRESH_COOKIE = 'tino_refresh';
+export const SESSION_COOKIE = 'predictplay_session';
+const REFRESH_COOKIE = 'predictplay_refresh';
 const HOUR_MS = 60 * 60 * 1000;
 type NativeRefreshOutcome =
   | 'rotated'

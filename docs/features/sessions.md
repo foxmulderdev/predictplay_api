@@ -10,7 +10,7 @@ POST `/api/auth/login`, `/api/auth/register` y `/api/auth/google` conservan sus 
 - Cada login crea una sesión independiente. No revoca sesiones de otros dispositivos.
 - Access JWT: 1 hora, o el tiempo restante si la sesión vence antes. La expiración absoluta nunca se desplaza al renovar.
 
-POST `/api/auth/refresh` recibe `{}` y la cookie HttpOnly `tino_refresh`, devuelve `{ user, token }` y rota ambas cookies. Nunca recibe ni devuelve refresh tokens en JSON. Expiración, revocación y reutilización responden 401.
+POST `/api/auth/refresh` recibe `{}` y la cookie HttpOnly `predictplay_refresh`, devuelve `{ user, token }` y rota ambas cookies. Nunca recibe ni devuelve refresh tokens en JSON. Expiración, revocación y reutilización responden 401.
 
 POST `/api/auth/logout` recibe `{}` y revoca la sesión identificada por refresh cookie y/o access JWT firmado; limpia ambas cookies y devuelve 204. Puede utilizarse aunque el access token haya expirado. No modifica Web Push.
 
@@ -18,8 +18,8 @@ El cliente debe enviar `credentials: "include"` (Angular: `withCredentials: true
 
 ## Cookies y CSRF
 
-- `tino_refresh`: HttpOnly, Path=/api/auth, Expires y Max-Age calculados contra la fecha absoluta de la sesión (hasta 30 días en persistent).
-- `tino_session`: access JWT de compatibilidad, HttpOnly, Path=/, Expires y Max-Age de hasta una hora.
+- `predictplay_refresh`: HttpOnly, Path=/api/auth, Expires y Max-Age calculados contra la fecha absoluta de la sesión (hasta 30 días en persistent).
+- `predictplay_session`: access JWT de compatibilidad, HttpOnly, Path=/, Expires y Max-Age de hasta una hora.
 - Producción: Secure y SameSite=Lax. Para el WebView Android con Origin exacto `https://localhost`: Secure y SameSite=None, porque la API es cross-site. Las cookies son host-only, sin Domain. Desarrollo: Secure=false y SameSite=Lax.
 - Los cinco POST que establecen, renuevan o cierran sesión requieren `Content-Type: application/json` y Origin exacto incluido en CORS_ORIGINS. Origen ausente, null o no autorizado: 403. Herramientas HTTP también deben proporcionar Origin y un cuerpo `{}` cuando aplique.
 - AuthGuard exige Origin autorizado en escrituras autenticadas mediante cookie. Bearer mantiene prioridad y no requiere esta validación en endpoints funcionales. CORS conserva su configuración y headers actuales.

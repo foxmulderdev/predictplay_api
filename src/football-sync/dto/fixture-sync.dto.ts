@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { ArrayNotEmpty, IsArray, IsDateString, IsInt, IsMongoId, IsNotEmpty, IsOptional, IsString, Min, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, ArrayNotEmpty, ArrayUnique, IsArray, IsDateString, IsInt, Matches, IsMongoId, IsNotEmpty, IsOptional, IsString, Min, ValidateNested } from 'class-validator';
 
 export class ImportFixtureItemDto {
   @IsString()
@@ -36,4 +36,28 @@ export class ImportRoundFixturesDto {
   @ValidateNested({ each: true })
   @Type(() => ImportFixtureItemDto)
   fixtures: ImportFixtureItemDto[];
+}
+
+export class CalendarImportDto {
+  @Matches(/^[a-f0-9]{64}$/)
+  version: string;
+}
+
+class TeamLinkDto {
+  @Matches(/^[a-zA-Z0-9_-]{1,80}$/)
+  externalId: string;
+
+  @IsMongoId()
+  teamId: string;
+}
+
+export class CalendarLinksDto {
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayMaxSize(50)
+  @ArrayUnique((link: TeamLinkDto) => link?.externalId)
+  @ArrayUnique((link: TeamLinkDto) => link?.teamId)
+  @ValidateNested({ each: true })
+  @Type(() => TeamLinkDto)
+  links: TeamLinkDto[];
 }

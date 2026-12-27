@@ -25,6 +25,9 @@ export class SeasonsService {
   async create(dto: CreateSeasonDto) {
     validateDateRange(dto.startDate, dto.endDate);
     const league = await this.leagues.requireOne(dto.leagueId);
+    if (dto.goalApi && league.slug !== 'liga-mx' && league.name.trim().toLowerCase() !== 'liga mx') {
+      throw new BadRequestException('El calendario seleccionado corresponde a Liga MX');
+    }
     try {
       const item = await this.items.create({ ...dto, leagueId: league._id });
       return toPublicSeason(item);
@@ -47,6 +50,9 @@ export class SeasonsService {
     const leagueId = dto.leagueId
       ? (await this.leagues.requireOne(dto.leagueId))._id
       : current.leagueId;
+    if (current.goalApi && !leagueId.equals(current.leagueId)) {
+      throw new BadRequestException('No se puede cambiar la liga de una temporada vinculada.');
+    }
     if (dto.leagueId || dto.slug) {
       const duplicate = await this.items.exists({
         leagueId,

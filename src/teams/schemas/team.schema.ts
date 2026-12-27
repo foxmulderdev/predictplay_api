@@ -17,6 +17,9 @@ export class Team {
   @Prop({ trim: true })
   goalApiName?: string;
 
+  @Prop({ trim: true })
+  goalApiTeamId?: string;
+
   @Prop({ required: true, trim: true })
   slug: string;
 
@@ -34,6 +37,9 @@ export class Team {
 }
 
 export const TeamSchema = SchemaFactory.createForClass(Team);
+TeamSchema.index({ leagueId: 1, goalApiTeamId: 1 }, {
+  unique: true, partialFilterExpression: { goalApiTeamId: { $type: 'string' } },
+});
 TeamSchema.index({ leagueId: 1, slug: 1 }, { unique: true });
 
 export function toPublicTeam(item: HydratedDocument<Team>) {
@@ -43,6 +49,7 @@ export function toPublicTeam(item: HydratedDocument<Team>) {
     name: item.name,
     shortName: item.shortName,
     goalApiName: item.goalApiName,
+    goalApiTeamId: item.goalApiTeamId,
     slug: item.slug,
     countryCode: item.countryCode,
     logoUrl: item.logoUrl,

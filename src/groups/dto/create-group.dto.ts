@@ -1,7 +1,7 @@
 import { Transform } from 'class-transformer';
 import { IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 
-export class CreateGroupDto {
+export class RenameGroupDto {
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim() : value,
   )
@@ -9,6 +9,9 @@ export class CreateGroupDto {
   @MinLength(1)
   @MaxLength(100)
   name: string;
+}
+
+export class CreateGroupDto extends RenameGroupDto {
 
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim() : value,

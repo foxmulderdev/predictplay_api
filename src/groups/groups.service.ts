@@ -77,6 +77,20 @@ export class GroupsService {
     return { ...toPublicGroup(group), role: membership.role, memberCount };
   }
 
+  async rename(userId: string, groupId: string, name: string) {
+    const membership = await this.requireMembership(userId, groupId);
+    if (membership.role !== GroupRole.Owner) {
+      throw new ForbiddenException('Solo el propietario puede cambiar el nombre del grupo.');
+    }
+    const group = await this.groups.findOneAndUpdate(
+      { _id: groupId, ownerId: userId },
+      { $set: { name } },
+      { returnDocument: 'after', runValidators: true },
+    ).select('name').exec();
+    if (!group) throw new NotFoundException('Grupo no encontrado');
+    return { name: group.name };
+  }
+
   async findMembers(userId: string, groupId: string, role: UserRole = UserRole.User) {
     if (!isObjectIdOrHexString(groupId)) throw new NotFoundException('Grupo no encontrado');
     if (role !== UserRole.Admin) {

@@ -3,13 +3,14 @@ import {
   Controller,
   Get,
   Param,
+  Patch,
   Post,
   Req,
   UseGuards,
 } from '@nestjs/common';
 import { AuthGuard } from '../auth/guards/auth.guard.js';
 import type { AuthenticatedRequest } from '../auth/guards/auth.guard.js';
-import { CreateGroupDto } from './dto/create-group.dto.js';
+import { CreateGroupDto, RenameGroupDto } from './dto/create-group.dto.js';
 import { JoinGroupDto } from './dto/join-group.dto.js';
 import { GroupsService } from './groups.service.js';
 
@@ -36,6 +37,11 @@ export class GroupsController {
   @Get(':id')
   findOne(@Req() request: AuthenticatedRequest, @Param('id') id: string) {
     return this.groups.findOne(request.user.id, id);
+  }
+
+  @Patch(':id/name')
+  rename(@Req() request: AuthenticatedRequest, @Param('id') id: string, @Body() dto: RenameGroupDto) {
+    return this.groups.rename(request.user.id, id, dto.name);
   }
 
   @Get(':id/members')

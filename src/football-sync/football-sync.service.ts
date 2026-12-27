@@ -54,6 +54,10 @@ export class FootballSyncService {
     private readonly poolPlayoffService: PoolPlayoffService,
   ) {}
 
+  seasonSuggestions() {
+    return this.goal.ligaMxSeasons();
+  }
+
   async run() {
     const syncEnabled = this.config.get<string>('FOOTBALL_SYNC_ENABLED') === 'true';
     const linkMode = this.config.get<string>('FOOTBALL_LINK_MODE') ?? 'dry-run';
@@ -184,8 +188,14 @@ export class FootballSyncService {
     };
     if (!pending.length) return result;
     const teamIds = [...new Set(pending.flatMap((match) => [match.homeTeamId.toString(), match.awayTeamId.toString()]))];
-    const teams = await this.teams.find({ _id: { $in: teamIds } }).select('_id name goalApiName').lean().exec();
+    const teams = await this.teams.find({ _id: { $in: teamIds } }).select('_id name goalApiName goalApiTeamId').lean().exec();
     const names = new Map(teams.map((team) => [team._id.toString(), this.normalize(team.goalApiName ?? team.name)]));
+    const externalIds = new Map(teams.map(t => [String(t._id), t.goalApiTeamId]));
+    const sameTeam = (id: string, externalId: string | undefined, name: string | null) => {
+      const saved = externalIds.get(id);
+      if (saved && externalId) return saved === externalId;
+      return !!name && this.normalize(name) === names.get(id);
+    };
     const localNames = new Map(teams.map((team) => [team._id.toString(), team.name]));
     const aliases = new Map(teams.map((team) => [team._id.toString(), team.goalApiName ?? null]));
     const seasons = await this.seasons.find({ _id: { $in: [...new Set(pending.map((match) => match.seasonId.toString()))] } })
@@ -207,8 +217,9 @@ export class FootballSyncService {
         continue;
       }
       const { startDate, endDate } = season;
-      const sameTeams = fixtures.filter((fixture) => fixture.homeTeamName && fixture.awayTeamName &&
-        this.normalize(fixture.homeTeamName) === home && this.normalize(fixture.awayTeamName) === away);
+      const sameTeams = fixtures.filter(fixture =>
+        sameTeam(String(match.homeTeamId), fixture.homeTeamId, fixture.homeTeamName) &&
+        sameTeam(String(match.awayTeamId), fixture.awayTeamId, fixture.awayTeamName));
       if (!sameTeams.length) {
         result.unmatched++;
         result.teamMismatch++;
@@ -277,7 +288,7 @@ export class FootballSyncService {
     return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
   }
 
-  private providerState(fixture: GoalFixture) {
+  providerState(fixture: GoalFixture) {
     const status = fixture.status.trim().toUpperCase();
     if (this.isFinalStatus(status)) {
       if (fixture.homeScore === null || fixture.awayScore === null) return null;
@@ -350,6 +361,13 @@ export class FootballSyncService {
       }
     }
 
+    const resolveTeam = (externalId: string | undefined, name: string) => {
+      const saved = externalId && seasonTeams.find(team => team.goalApiTeamId === externalId);
+      if (saved) return saved;
+      const candidate = teamMap.get(name);
+      return externalId && candidate?.goalApiTeamId ? undefined : candidate;
+    };
+
     const existingMatches = await this.matchModel.find({ roundId: round._id }).lean().exec();
     const existingByFixtureId = new Set(
       (await this.matchModel.find({ goalApiFixtureId: { $exists: true, $ne: '' } }).select('goalApiFixtureId').lean().exec())
@@ -362,8 +380,8 @@ export class FootballSyncService {
     const fixtures = response.fixtures.map((fixture) => {
       const normHome = fixture.homeTeamName ? this.normalize(fixture.homeTeamName) : '';
       const normAway = fixture.awayTeamName ? this.normalize(fixture.awayTeamName) : '';
-      const homeTeam = normHome ? teamMap.get(normHome) : null;
-      const awayTeam = normAway ? teamMap.get(normAway) : null;
+      const homeTeam = resolveTeam(fixture.homeTeamId, normHome);
+      const awayTeam = resolveTeam(fixture.awayTeamId, normAway);
 
       let status: 'missing' | 'existing' | 'unmatched_team' = 'missing';
       let reason: string | undefined;

@@ -1,7 +1,27 @@
-import { Transform } from 'class-transformer';
-import { IsBoolean, IsDateString, IsMongoId, IsString, Matches, MinLength, ValidateIf } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import { IsObject, ValidateNested, IsBoolean, IsDateString, IsMongoId, IsString, Matches, MinLength, ValidateIf } from 'class-validator';
+
+export class GoalSeasonDto {
+  @Matches(/^[a-zA-Z0-9_-]{1,80}$/)
+  leagueId: string;
+
+  @Matches(/^\d{4}\/\d{4}$/)
+  leagueYear: string;
+
+  @Matches(/^\d{1,20}$/)
+  stageKey: string;
+
+  @Matches(/^(Apertura|Clausura|Current)$/i)
+  stageName: string;
+}
 
 export class CreateSeasonDto {
+  @ValidateIf((_, value: unknown) => value !== undefined)
+  @IsObject()
+  @ValidateNested()
+  @Type(() => GoalSeasonDto)
+  goalApi?: GoalSeasonDto;
+
   @IsMongoId()
   leagueId: string;
 

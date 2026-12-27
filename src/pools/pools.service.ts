@@ -9,7 +9,7 @@ import { Pool, PoolStatus, toPublicPool } from './schemas/pool.schema.js';
 import type { PoolDocument } from './schemas/pool.schema.js';
 import { PoolMember } from './schemas/pool-member.schema.js';
 import { Prediction } from '../predictions/schemas/prediction.schema.js';
-import { Round } from '../rounds/schemas/round.schema.js';
+import { Round, RoundStatus } from '../rounds/schemas/round.schema.js';
 import { Match } from '../matches/schemas/match.schema.js';
 import { PoolRound } from './schemas/pool-round.schema.js';
 import { GroupRole } from '../groups/schemas/group-member.schema.js';
@@ -74,7 +74,36 @@ export class PoolsService {
       .find({ groupId: new Types.ObjectId(groupId) })
       .sort({ createdAt: -1 })
       .exec();
-    return this.withParticipation(pools, userId);
+    if (!pools.length) return [];
+    const [items, links] = await Promise.all([
+      this.withParticipation(pools, userId),
+      this.poolRounds.find({ poolId: { $in: pools.map(pool => pool._id) } })
+        .select('poolId roundId').lean().exec(),
+    ]);
+    const rounds = await this.rounds.find({ _id: { $in: links.map(link => link.roundId) } })
+      .select('status number').lean().exec();
+    const byId = new Map(rounds.map(round => [String(round._id), round]));
+    const byPool = new Map<string, typeof rounds>();
+    for (const link of links) {
+      const round = byId.get(String(link.roundId));
+      if (!round) continue;
+      const id = String(link.poolId);
+      const list = byPool.get(id) ?? [];
+      list.push(round);
+      byPool.set(id, list);
+    }
+    return items.map(item => {
+      const selected = byPool.get(item.id) ?? [];
+      selected.sort((a, b) => a.number - b.number);
+      const current = selected.find(round => round.status === RoundStatus.Active)
+        ?? selected.find(round => round.status === RoundStatus.Scheduled);
+      return {
+        ...item,
+        roundCount: selected.length,
+        completedRounds: selected.filter(round => round.status === RoundStatus.Finished).length,
+        currentRoundId: current ? String(current._id) : undefined,
+      };
+    });
   }
 
   async findOne(userId: string, poolId: string) {

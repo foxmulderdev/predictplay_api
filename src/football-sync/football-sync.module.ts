@@ -1,3 +1,6 @@
+import { SeasonCalendarService } from './season-calendar.service.js';
+import { Round, RoundSchema } from '../rounds/schemas/round.schema.js';
+import { SeasonTeam, SeasonTeamSchema } from '../seasons/schemas/season-team.schema.js';
 import { forwardRef, Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { AuthModule } from '../auth/auth.module.js';
@@ -22,6 +25,8 @@ import { FootballSyncState, FootballSyncStateSchema } from './schemas/football-s
     SeasonsModule,
     forwardRef(() => PoolsModule),
     MongooseModule.forFeature([
+      { name: Round.name, schema: RoundSchema },
+      { name: SeasonTeam.name, schema: SeasonTeamSchema },
       { name: Match.name, schema: MatchSchema },
       { name: Team.name, schema: TeamSchema },
       { name: Season.name, schema: SeasonSchema },
@@ -29,7 +34,7 @@ import { FootballSyncState, FootballSyncStateSchema } from './schemas/football-s
     ]),
   ],
   controllers: [FootballSyncController],
-  providers: [FootballSyncCronGuard, FootballSyncService, GoalApiService],
+  providers: [SeasonCalendarService, FootballSyncCronGuard, FootballSyncService, GoalApiService],
   exports: [FootballSyncService, GoalApiService],
 })
 export class FootballSyncModule {}
